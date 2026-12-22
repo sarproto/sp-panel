@@ -7,7 +7,7 @@ import backend as b
 
 SOURCES = {
     "panel": ("spui", "spui.service", None),
-    "endpoint": ("Spui Endpoint", "spui.service", None),
+    "endpoint": ("Spui Endpoint", "spui-endpoint.service", None),
     "router": ("Routing service", "spui-router.service", None),
     "xray": ("Xray", "spui-router.service", "spui-xray"),
     "cascade": ("Spui Client", "spui-router.service", "spui-cascade"),

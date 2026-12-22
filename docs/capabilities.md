@@ -133,4 +133,4 @@ Applying routing validates the compiled Xray configuration, writes `routing.json
 | Panel settings | No | No | Session reissued; path/login changes redirect |
 | spui update | As required by the release | As required by the release | Yes |
 
-See the pinned [Spui Endpoint settings](https://github.com/Spui/Spui/blob/v1.3.1/CONFIGURATION.md), [settings source](https://github.com/Spui/Spui/blob/v1.3.1/lib/src/settings.rs), and [metrics handler](https://github.com/Spui/Spui/blob/v1.3.1/lib/src/metrics.rs). For Xray, see [outbounds](https://xtls.github.io/en/config/outbound.html) and [routing](https://xtls.github.io/en/config/routing.html).
+See the pinned [Spui Endpoint settings](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md), [settings source](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/settings.rs), and [metrics handler](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/metrics.rs). For Xray, see [outbounds](https://xtls.github.io/en/config/outbound.html) and [routing](https://xtls.github.io/en/config/routing.html).

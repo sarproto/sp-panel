@@ -30,7 +30,7 @@ VPN, HOSTS, ROUTING = CONFIG / "vpn.toml", CONFIG / "hosts.toml", STATE / "routi
 LAUNCH = STATE / "endpoint.json"
 GEO = STATE / "geo"
 GEOFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.dat")
-ENDPOINT_UNIT, ROUTER_UNIT = "spui.service", "spui-router.service"
+ENDPOINT_UNIT, ROUTER_UNIT = "spui-endpoint.service", "spui-router.service"
 SYSTEMCTL = os.environ.get("SPUI_SYSTEMCTL", "/usr/bin/systemctl")
 
 @contextmanager

@@ -140,7 +140,7 @@ To switch to an existing credentials or filter file, change only its path in `vp
 
 The installer stops if it finds an unmanaged `spui.service`. To migrate an existing installation, back it up, move the configuration and certificates into `/etc/spui`, verify the paths and permissions for `spui`, then retire the old service before installing. Reinstalling preserves the endpoint configuration, admin account, routing settings, and uploaded geodata files.
 
-[Spui Endpoint settings](https://github.com/Spui/Spui/blob/v1.3.1/CONFIGURATION.md) | [Client exports](https://github.com/Spui/Spui/blob/v1.3.1/README.md)
+[Spui Endpoint settings](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md) | [Client exports](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/README.md)
 
 ## Routing and cascades
 
@@ -159,7 +159,7 @@ Upload additional Xray `.dat` databases under **Geodata files**. An optional SHA
 
 Xray receives the destination address, port, and hostname when available. Rules apply to all clients through the shared SOCKS5 inbound. Use IP rules for connections without an available hostname. UDP support depends on the outbound. HTTP proxies handle TCP.
 
-[Xray routing rules and geodata](https://xtls.github.io/en/config/routing.html) | [Xray outbounds](https://xtls.github.io/en/config/outbound.html) | [Spui Client SOCKS5 mode](https://github.com/Spui/SpuiClient/blob/v1.3.0/spui/README.md)
+[Xray routing rules and geodata](https://xtls.github.io/en/config/routing.html) | [Xray outbounds](https://xtls.github.io/en/config/outbound.html) | [Spui Client SOCKS5 mode](https://github.com/TrustTunnel/TrustTunnelClient/blob/v1.3.0/spui/README.md)
 
 ## Design references
 
@@ -168,4 +168,4 @@ Xray receives the destination address, port, and hostname when available. Rules 
 | [agentsys-client](https://github.com/smoothie-ws/agentsys-client) | The interface style: borderless controls, derived tones, rounded highlights, dark and light themes. |
 | [wg-easy](https://github.com/wg-easy/wg-easy) | The client list is the landing page, and exports are available from each client's actions. |
 | [3x-ui](https://github.com/MHSanaei/3x-ui/blob/main/docs/content/docs/en/operations/outbounds-routing.mdx) | Named outbounds, ordered rules, geodata, and advanced editing. |
-| [Spui Endpoint CLI](https://github.com/Spui/Spui/blob/v1.3.1/CONFIGURATION.md) | spui preserves the native TOML files and delegates exports to the endpoint. The endpoint sends traffic through one SOCKS5 outbound to a separate router. |
+| [Spui Endpoint CLI](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md) | spui preserves the native TOML files and delegates exports to the endpoint. The endpoint sends traffic through one SOCKS5 outbound to a separate router. |

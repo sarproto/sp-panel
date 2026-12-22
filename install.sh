@@ -7,7 +7,7 @@ endpoint=/opt/spui/spui_endpoint
 units=/etc/systemd/system
 sudoers=/etc/sudoers.d/spui
 launcher=/usr/local/bin/spui
-managed_units=(spui.service spui.service spui-router.service)
+managed_units=(spui.service spui-endpoint.service spui-router.service)
 support_units=(spui-acme.service spui-acme.timer spui-metrics.service spui-metrics.timer spui-backups.service spui-backups.timer spui-update.service)
 endpoint_tag=v1.3.1
 client_tag=v1.3.0
@@ -305,7 +305,7 @@ main() {
             echo "No recovery backup found. Pass the directory printed in the update log." >&2
             return 1
         fi
-        systemctl stop spui.service spui-router.service spui.service 2>/dev/null || true
+        systemctl stop spui.service spui-router.service spui-endpoint.service 2>/dev/null || true
         rm -rf -- "$panel.rejected"
         mv -- "$panel" "$panel.rejected" 2>/dev/null || true
         cp -a -- "$recovery/panel" "$panel"
@@ -407,11 +407,13 @@ main() {
         echo "An unmanaged $launcher already exists." >&2
         return 1
     fi
-    if systemctl cat spui.service >/dev/null 2>&1 \
-        && ! grep -Fxq '# Managed by spui' "$units/spui.service" 2>/dev/null; then
-        echo "An existing unmanaged spui.service was found. See the migration notes." >&2
-        return 1
-    fi
+    for unit in spui.service spui-endpoint.service; do
+        if systemctl cat "$unit" >/dev/null 2>&1 \
+            && ! grep -Fxq '# Managed by spui' "$units/$unit" 2>/dev/null; then
+            echo "An existing unmanaged $unit was found. See the migration notes." >&2
+            return 1
+        fi
+    done
     if (( ! updating )) && [[ ! -f "$config/vpn.toml" || ! -f "$config/hosts.toml" ]]; then
         echo "You will configure Spui in the web panel after signing in."
     fi
@@ -446,9 +448,9 @@ main() {
     # shellcheck disable=SC2064
     trap "rm -rf -- $(printf '%q' "$work")" EXIT
     mkdir "$work/endpoint" "$work/client" "$work/xray"
-    download "https://github.com/Spui/Spui/releases/download/$endpoint_tag/spui-$endpoint_tag-linux-$architecture.tar.gz" \
+    download "https://github.com/TrustTunnel/TrustTunnel/releases/download/$endpoint_tag/trusttunnel-$endpoint_tag-linux-$architecture.tar.gz" \
         "$endpoint_sha" "$work/endpoint.tar.gz"
-    download "https://github.com/Spui/SpuiClient/releases/download/$client_tag/spui_client-$client_tag-linux-$architecture.tar.gz" \
+    download "https://github.com/TrustTunnel/TrustTunnelClient/releases/download/$client_tag/trusttunnel_client-$client_tag-linux-$architecture.tar.gz" \
         "$client_sha" "$work/client.tar.gz"
     download "https://github.com/XTLS/Xray-core/releases/download/$xray_tag/Xray-linux-$xray_arch.zip" \
         "$xray_sha" "$work/xray.zip"
@@ -467,7 +469,7 @@ main() {
                 (cd / && cp -a --parents -- "${file#/}" "$backup")
             fi
         done
-        for unit in spui-router.service spui.service spui.service; do
+        for unit in spui-router.service spui.service spui-endpoint.service; do
             if systemctl is-active --quiet "$unit"; then active+=("$unit"); fi
         done
         trap 'finish_update "$?" "$backup" "${active[@]}"' EXIT
@@ -483,9 +485,9 @@ main() {
         if [[ ! -d $directory ]]; then install -d -m 0750 -o spui -g spui "$directory"; fi
     done
     runuser -u spui -- mkdir -m 0750 -p -- "$state/geo"
-    install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static" /opt/spui
-    install -m 0755 "$(find "$work/endpoint" -type f -name spui_endpoint -print -quit)" "$endpoint"
-    install -m 0755 "$(find "$work/client" -type f -name spui_client -print -quit)" "$panel/spui_client"
+    install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static"
+    install -m 0755 "$(find "$work/endpoint" -type f -name trusttunnel_endpoint -print -quit)" "$endpoint"
+    install -m 0755 "$(find "$work/client" -type f -name trusttunnel_client -print -quit)" "$panel/spui_client"
     install -m 0755 "$work/xray/xray" "$panel/xray/xray"
     for file in geoip.dat geosite.dat; do
         seed_geofile "$state/geo/$file" "$work/xray/$file"
@@ -530,7 +532,7 @@ main() {
         fi
         runuser -u spui -- env SPUI_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --panel-info
         echo
-        systemctl enable spui.service spui.service
+        systemctl enable spui.service spui-endpoint.service
         panel_state=ok
         if ! systemctl restart spui.service || ! wait_service spui.service; then
             panel_state=failed
@@ -542,8 +544,8 @@ main() {
             fi
         fi
         if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]]; then
-            if ! systemctl restart spui.service || ! wait_service spui.service; then
-                echo "Spui failed to start. The panel is still running. Check journalctl -u spui.service." >&2
+            if ! systemctl restart spui-endpoint.service || ! wait_service spui-endpoint.service; then
+                echo "Spui Endpoint failed to start. The panel is still running. Check journalctl -u spui-endpoint.service." >&2
             fi
         fi
         {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service >/dev/null 2>&1; then
+if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service spui-endpoint.service >/dev/null 2>&1; then
     echo "Run the installation smoke test on a fresh VM or CI runner." >&2
     exit 1
 fi
@@ -27,7 +27,7 @@ smoke() {
 snapshot() {
     sudo sha256sum /var/lib/spui/panel.json /var/lib/spui/routing.json \
         /var/lib/spui/geo/geosite.dat /etc/spui/{vpn,hosts,credentials}.toml \
-        /etc/systemd/system/spui.service
+        /etc/systemd/system/spui.service /etc/systemd/system/spui-endpoint.service
 }
 install_panel
 grep -Fq 'No domain given: installing the panel on port 8080 over HTTP.' "$work/install.log"

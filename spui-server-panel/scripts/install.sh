@@ -77,11 +77,11 @@ chmod 0700 "$work"
 cp -- "$archive" "$work/panel.tar.xz"
 printf '%s  %s\n' "$expected" "$work/panel.tar.xz" | sha256sum -c --status
 tar -xJOf "$work/panel.tar.xz" spui > "$work/spui"
-asset="spui-v1.3.1-linux-$upstream.tar.gz"
+asset="trusttunnel-v1.3.1-linux-$upstream.tar.gz"
 curl -fsSL --retry 2 --max-time 120 \
-  "https://github.com/Spui/Spui/releases/download/v1.3.1/$asset" -o "$work/$asset"
+  "https://github.com/TrustTunnel/TrustTunnel/releases/download/v1.3.1/$asset" -o "$work/$asset"
 printf '%s  %s\n' "$digest" "$work/$asset" | sha256sum -c --status
-member=$(tar -tzf "$work/$asset" | awk '/^[^/]+\/spui_endpoint$/ {print}')
+member=$(tar -tzf "$work/$asset" | awk '/^[^/]+\/trusttunnel_endpoint$/ {print}')
 [[ -n $member ]]
 tar -xzOf "$work/$asset" "$member" > "$work/endpoint"
 

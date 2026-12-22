@@ -1,6 +1,6 @@
-spui ALL=(root) NOPASSWD: /usr/bin/systemctl restart spui.service, /usr/bin/systemctl stop spui.service, /usr/bin/systemctl reload spui.service, /usr/bin/systemctl restart spui-router.service, /usr/bin/systemctl stop spui-router.service
+spui ALL=(root) NOPASSWD: /usr/bin/systemctl restart spui.service, /usr/bin/systemctl stop spui.service, /usr/bin/systemctl reload spui.service, /usr/bin/systemctl restart spui-endpoint.service, /usr/bin/systemctl stop spui-endpoint.service, /usr/bin/systemctl reload spui-endpoint.service, /usr/bin/systemctl restart spui-router.service, /usr/bin/systemctl stop spui-router.service
 Cmnd_Alias SPUI_JOURNALS = /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui.service, \
-                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui-endpoint.service, \
                           /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui-router.service, \
                           /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui-router.service --identifier=spui-xray, \
                           /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=spui-router.service --identifier=spui-cascade, \
