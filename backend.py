@@ -334,10 +334,10 @@ def export_client(name, form):
         args.append(f"--logfile={Path(directory) / 'export.log'}")
         output = command(args, cwd=CONFIG)
     if fmt == "deeplink":
-        link = re.search(r"(?m)^sar://\?\S+", output)
+        link = re.search(r"(?m)^(?:sar|tt)://\?\S+", output)
         if not link:
             raise ValueError("Spui did not return a link.")
-        return link.group()
+        return "sar://" + link.group().split("://", 1)[1]
     # A successful native TOML export must itself be parseable.
     tomlkit.parse(output)
     return output.strip()

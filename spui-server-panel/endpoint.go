@@ -247,6 +247,10 @@ func (e *endpoint) link(ctx context.Context, binary string, i inbound, c client)
 	// The native exporter prints a QR-page URL after the actual link.
 	line, _, _ := strings.Cut(string(data), "\n")
 	link := strings.TrimSpace(line)
+	// The pinned upstream endpoint still emits the legacy tt:// scheme; present it as sar://.
+	if strings.HasPrefix(link, "tt://") {
+		link = "sar://" + strings.TrimPrefix(link, "tt://")
+	}
 	if err != nil || !strings.HasPrefix(link, "sar://?") || strings.ContainsAny(link, "\r\n ") {
 		return "", errors.New("Spui export failed")
 	}
