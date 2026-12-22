@@ -1,6 +1,6 @@
 # SPUI Server Panel
 
-Independent Go implementation of the Spui server panel. Development builds expose administrative HTTP on loopback. The verified workflow creates Inbounds and clients from the web interface, starts and checks native endpoints, and exports native `sar://` links.
+Independent Go implementation of the Spui server panel. Development builds expose administrative HTTP on loopback. The verified workflow creates Inbounds and clients from the web interface, starts and checks native endpoints, and exports native `tt://` links.
 
 ## Development
 

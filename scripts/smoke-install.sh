@@ -116,7 +116,7 @@ with ThreadPoolExecutor(max_workers=8) as pool:
     results = list(pool.map(concurrent_read, [("/", "Dashboard"), ("/clients", "smoke"),
                                              ("/routing", "Routing")] * 20))
 assert all(results), "The panel failed concurrent authenticated reads"
-assert "sar://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
+assert "tt://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
 exported = submit("/export", page, username="smoke", address="127.0.0.1:17443", format="toml")
 config_text = html.unescape(re.search(r'<textarea id="export-value"[^>]*>(.*?)</textarea>', exported, re.S)[1])
 endpoint = tomllib.loads(config_text)
@@ -175,7 +175,7 @@ assert "Backup restored." in page
 assert subprocess.check_output(["sudo", "-u", "spui", "cat", cert]) == b"archived certificate\n"
 subprocess.run(["sudo", "-u", "spui", "test", "-L", cert], check=True)
 assert new_password not in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="toml")
-assert "sar://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
+assert "tt://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
 endpoint = get("/endpoint")
 fields = {"bind": "127.0.0.1", "port": "17443", "http1": "on", "http2": "on", "ipv6_available": "on",
           "allow_private_network_connections": "on",
