@@ -2,6 +2,12 @@
 
 Versions are named by publication date: YY.MM.DD.
 
+## 26.12.22
+
+- Add the standalone zero-dependency Go `ttui-server-panel` implementation with Linux `amd64` and `arm64` release archives.
+- Add CI workflow for `ttui-server-panel` and attach server-panel Linux archives to GitHub releases.
+- Clean up repository ignore rules for caches, editor state, and local specs.
+
 ## 26.11.26
 
 First MVP release of the ttui web panel for a single TrustTunnel Endpoint.

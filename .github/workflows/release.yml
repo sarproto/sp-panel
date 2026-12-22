@@ -5,7 +5,7 @@ name: Release
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag named by publication date, for example 26.11.26
+        description: Release tag named by publication date, for example 26.12.22
         required: true
         type: string
 
@@ -53,12 +53,19 @@ jobs:
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ttui-server-panel/go.mod
+          cache: false
       - name: Build and exercise release assets
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           bash scripts/package.sh "$RELEASE_TAG"
           bash scripts/smoke-install.sh
+          if [ -d ttui-server-panel ]; then
+            bash ttui-server-panel/scripts/build-release.sh dist/ttui-server-panel
+          fi
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,5 +79,13 @@ jobs:
           ' CHANGELOG.md > "$notes_file"
           notes=(--generate-notes)
           if grep -q '[^[:space:]]' "$notes_file"; then notes=(--notes-file "$notes_file"); fi
-          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" "${notes[@]}" \
-            dist/ttui.tar.xz dist/ttui.tar.xz.sha256 dist/bootstrap.sh dist/release-info.json
+          assets=(dist/ttui.tar.xz dist/ttui.tar.xz.sha256 dist/bootstrap.sh dist/release-info.json)
+          if [ -d dist/ttui-server-panel ]; then
+            assets+=(
+              dist/ttui-server-panel/ttui-linux-amd64.tar.xz
+              dist/ttui-server-panel/ttui-linux-amd64.tar.xz.sha256
+              dist/ttui-server-panel/ttui-linux-arm64.tar.xz
+              dist/ttui-server-panel/ttui-linux-arm64.tar.xz.sha256
+            )
+          fi
+          gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" "${notes[@]}" "${assets[@]}"
