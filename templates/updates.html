@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Updates{% endblock %}
 {% block content %}
-{{ heading('Updates', 'Check official ttui releases and install a compatible bundle.') }}
+{{ heading('Updates', 'Check official spui releases and install a compatible bundle.') }}
 <section class="section">
   <div class="section-head"><h2>Installed components</h2></div>
   <div class="table-scroll">
     <table aria-label="Installed components">
       <thead><tr><th>Component</th><th>Installed{% if release %} → Available{% endif %}</th></tr></thead>
       <tbody>
-        <tr><td class="cell-main">ttui</td><td class="mono">{{ version }}{% if release %} → {{ release.tag }}{% endif %}</td></tr>
+        <tr><td class="cell-main">spui</td><td class="mono">{{ version }}{% if release %} → {{ release.tag }}{% endif %}</td></tr>
         {% for key, name in names.items() %}
         <tr><td class="cell-main">{{ name }}</td><td class="mono">{{ installed.get(key, 'Unavailable') }}{% if release and release.components %} → {{ release.components[key] }}{% endif %}</td></tr>
         {% endfor %}
@@ -40,7 +40,7 @@
   <form method="post" class="stack separate">
     {{ token() }}
     <input type="hidden" name="tag" value="{{ release.tag }}">
-    <p class="subtle">ttui saves a configuration backup before installing. Active services may restart.</p>
+    <p class="subtle">spui saves a configuration backup before installing. Active services may restart.</p>
     <label>Current administrator password <input type="password" name="current_password" autocomplete="current-password" required></label>
     <div><button class="primary" name="operation" value="install">Install {{ release.tag }}</button></div>
   </form>

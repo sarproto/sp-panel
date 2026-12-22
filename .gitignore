@@ -4,7 +4,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .venv/
-.ttui/
+.spui/
 dist/
 .openchamber/
 .vscode/

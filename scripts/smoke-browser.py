@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
 
-password = re.search(r"^ttui /ttui \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
-base = "http://127.0.0.1:8080/ttui"
+password = re.search(r"^spui /spui \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
+base = "http://127.0.0.1:8080/spui"
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
@@ -48,14 +48,14 @@ with sync_playwright() as playwright:
     expect(page.get_by_text("Clients updated.")).to_be_visible()
     expect(page.get_by_text("browser-one", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Export", exact=True).first.click()
-    expect(page.locator("#export-value")).to_have_value(re.compile(r"^tt://\?"))
+    expect(page.locator("#export-value")).to_have_value(re.compile(r"^sar://\?"))
     page.goto(base + "/endpoint")
     page.get_by_role("tab", name="Network").click()
     page.get_by_label("TCP idle", exact=True).fill("604799")
     page.get_by_role("button", name="Preview changes").click()
     expect(page.get_by_label("Configuration diff")).to_have_value(re.compile("604799"))
     page.get_by_role("button", name="Apply and restart").click()
-    expect(page.get_by_text("TrustTunnel settings applied.")).to_be_visible()
+    expect(page.get_by_text("Spui settings applied.")).to_be_visible()
     page.goto(base + "/tls")
     with TemporaryDirectory() as directory:
         cert, key = Path(directory) / "cert.pem", Path(directory) / "key.pem"

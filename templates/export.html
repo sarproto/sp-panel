@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Connection export{% endblock %}
 {% block content %}
-{{ heading('Connection for ' ~ username, 'TOML configuration' if fmt == 'toml' else 'tt:// link') }}
+{{ heading('Connection for ' ~ username, 'TOML configuration' if fmt == 'toml' else 'sar:// link') }}
 <section class="section stack">
   <p class="notice warn">This export contains the client password. Share it through a secure channel.</p>
   {% if qr_svg %}
@@ -14,12 +14,12 @@
   {% elif fmt == 'deeplink' %}
   <p class="subtle">This connection link is too long for a QR code. Copy or download it below.</p>
   {% endif %}
-  <label>{{ 'TOML configuration' if fmt == 'toml' else 'tt:// link' }}
+  <label>{{ 'TOML configuration' if fmt == 'toml' else 'sar:// link' }}
     <textarea id="export-value" class="code" rows="{{ 14 if fmt == 'toml' else 4 }}" readonly spellcheck="false">{{ content }}</textarea>
   </label>
   <div class="actions">
     <button class="primary" type="button" data-copy="export-value">Copy</button>
-    <button type="button" data-download="export-value" data-filename="{{ 'endpoint.toml' if fmt == 'toml' else 'trusttunnel.txt' }}">Download</button>
+    <button type="button" data-download="export-value" data-filename="{{ 'endpoint.toml' if fmt == 'toml' else 'spui.txt' }}">Download</button>
     <a class="button" href="{{ url_for('index') }}">Back to clients</a>
   </div>
 </section>

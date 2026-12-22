@@ -1,0 +1,18 @@
+# Managed by spui
+[Unit]
+Description=Run due spui backups
+
+[Service]
+Type=oneshot
+User=spui
+Group=spui
+WorkingDirectory=/opt/spui
+Environment=SPUI_STATE=/var/lib/spui
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/default/spui
+ExecStart=/opt/spui/venv/bin/python /opt/spui/app.py --scheduled-backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

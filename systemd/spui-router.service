@@ -1,0 +1,24 @@
+# Managed by spui
+[Unit]
+Description=spui Xray routes and Spui cascades
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=spui
+Group=spui
+WorkingDirectory=/opt/spui
+Environment=SPUI_STATE=/var/lib/spui
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecCondition=/opt/spui/venv/bin/python /opt/spui/app.py --routing-enabled
+ExecStart=/opt/spui/venv/bin/python /opt/spui/routing.py /var/lib/spui /opt/spui/xray/xray /opt/spui/spui_client
+TimeoutStartSec=60
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

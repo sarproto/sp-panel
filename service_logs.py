@@ -6,15 +6,15 @@ from datetime import datetime, timezone
 import backend as b
 
 SOURCES = {
-    "panel": ("ttui", "ttui.service", None),
-    "endpoint": ("TrustTunnel Endpoint", "trusttunnel.service", None),
-    "router": ("Routing service", "ttui-router.service", None),
-    "xray": ("Xray", "ttui-router.service", "ttui-xray"),
-    "cascade": ("TrustTunnel Client", "ttui-router.service", "ttui-cascade"),
+    "panel": ("spui", "spui.service", None),
+    "endpoint": ("Spui Endpoint", "spui.service", None),
+    "router": ("Routing service", "spui-router.service", None),
+    "xray": ("Xray", "spui-router.service", "spui-xray"),
+    "cascade": ("Spui Client", "spui-router.service", "spui-cascade"),
     "caddy": ("Caddy", "caddy.service", None),
-    "acme": ("VPN certificate renewal", "ttui-acme.service", None),
-    "backups": ("Scheduled backups", "ttui-backups.service", None),
-    "updates": ("Updates", "ttui-update.service", None),
+    "acme": ("VPN certificate renewal", "spui-acme.service", None),
+    "backups": ("Scheduled backups", "spui-backups.service", None),
+    "updates": ("Updates", "spui-update.service", None),
 }
 LEVELS = ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Info", "Debug"]
 

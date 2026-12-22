@@ -1,0 +1,17 @@
+# Managed by spui
+[Unit]
+Description=Sample host metrics for spui
+
+[Service]
+Type=oneshot
+User=spui
+Group=spui
+WorkingDirectory=/opt/spui
+Environment=SPUI_STATE=/var/lib/spui
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/spui/venv/bin/python /opt/spui/app.py --sample-metrics
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

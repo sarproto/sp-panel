@@ -23,7 +23,7 @@ LABELS = {
     "export": "Client connection exported",
     "save_source": "Advanced configuration saved",
     "save_launch": "Startup options saved",
-    "setup_endpoint": "TrustTunnel configured",
+    "setup_endpoint": "Spui configured",
     "endpoint": "Endpoint settings changed",
     "filters": "Connection filters changed",
     "update_tls_host": "TLS host changed",

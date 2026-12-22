@@ -1,4 +1,4 @@
-"""Client records beyond the fields supported by native TrustTunnel credentials."""
+"""Client records beyond the fields supported by native Spui credentials."""
 import json
 import re
 import secrets

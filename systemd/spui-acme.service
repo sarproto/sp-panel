@@ -1,0 +1,19 @@
+# Managed by spui
+[Unit]
+Description=Renew Spui VPN TLS certificates
+After=network-online.target spui.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=spui
+Group=spui
+WorkingDirectory=/opt/spui
+Environment=SPUI_STATE=/var/lib/spui SPUI_ACME=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/spui/venv/bin/python /opt/spui/app.py --renew-certificates
+TimeoutStartSec=15min
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

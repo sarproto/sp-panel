@@ -32,7 +32,7 @@ function cascadeForm(box, outbound) {
     {fields: "Connection fields", toml: "Paste exported TOML"}, imported ? "toml" : "fields"));
   mode.addEventListener("change", () => { if (collect()) redraw(); });
   if (imported) {
-    const config = input(box, "Remote endpoint TOML", outbound.config, "Paste the TrustTunnel TOML export", true);
+    const config = input(box, "Remote endpoint TOML", outbound.config, "Paste the Spui TOML export", true);
     return () => mode.value === "toml" ? {config: config.value} : {endpoint: {}};
   }
   const settings = outbound.endpoint ?? {};

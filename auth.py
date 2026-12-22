@@ -63,8 +63,8 @@ def valid_totp_secret(secret):
     return isinstance(secret, str) and re.fullmatch(r"[A-Z2-7]{32}", secret) is not None
 
 def totp_uri(secret, account):
-    label = "ttui:" + quote(account.replace(":", " "), safe="")
-    query = urlencode({"secret": secret, "issuer": "ttui"})
+    label = "spui:" + quote(account.replace(":", " "), safe="")
+    query = urlencode({"secret": secret, "issuer": "spui"})
     return f"otpauth://totp/{label}?{query}"
 
 def totp_code(key, counter, digits=6):

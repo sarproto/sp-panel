@@ -1,10 +1,10 @@
-name: TTUI Server Panel
+name: SPUI Server Panel
 
 on:
   push:
-    paths: ['ttui-server-panel/**', '.github/workflows/server-panel.yml']
+    paths: ['spui-server-panel/**', '.github/workflows/server-panel.yml']
   pull_request:
-    paths: ['ttui-server-panel/**', '.github/workflows/server-panel.yml']
+    paths: ['spui-server-panel/**', '.github/workflows/server-panel.yml']
 
 permissions:
   contents: read
@@ -14,22 +14,22 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: ttui-server-panel
+        working-directory: spui-server-panel
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: ttui-server-panel/go.mod
+          go-version-file: spui-server-panel/go.mod
           cache: false
       - name: Check and build
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
           go test -race ./...
-          bash scripts/build-release.sh "$RUNNER_TEMP/ttui"
-      - name: Exercise real TrustTunnel traffic and revocation
+          bash scripts/build-release.sh "$RUNNER_TEMP/spui"
+      - name: Exercise real Spui traffic and revocation
         run: bash scripts/test-native.sh
       - name: Install and reinstall on systemd
         run: |
@@ -41,14 +41,14 @@ jobs:
             sleep 0.2
           done
           kill -0 "$occupied"
-          sudo bash scripts/install.sh "$RUNNER_TEMP/ttui/ttui-linux-amd64.tar.xz" >/dev/null
-          port=$(sudo cat /etc/ttui-server-panel/port)
+          sudo bash scripts/install.sh "$RUNNER_TEMP/spui/spui-linux-amd64.tar.xz" >/dev/null
+          port=$(sudo cat /etc/spui-server-panel/port)
           test "$port" != 8080
-          curl --fail --silent "http://127.0.0.1:$port/login" | grep -q 'TTUI Server Panel'
-          systemctl is-active --quiet ttui-server-panel.service
-          test "$(systemctl show --value -p User ttui-server-panel.service)" = ttui-server-panel
-          before=$(sudo sha256sum /var/lib/ttui-server-panel/state.json)
-          sudo bash scripts/install.sh "$RUNNER_TEMP/ttui/ttui-linux-amd64.tar.xz" >/dev/null
-          test "$before" = "$(sudo sha256sum /var/lib/ttui-server-panel/state.json)"
+          curl --fail --silent "http://127.0.0.1:$port/login" | grep -q 'SPUI Server Panel'
+          systemctl is-active --quiet spui-server-panel.service
+          test "$(systemctl show --value -p User spui-server-panel.service)" = spui-server-panel
+          before=$(sudo sha256sum /var/lib/spui-server-panel/state.json)
+          sudo bash scripts/install.sh "$RUNNER_TEMP/spui/spui-linux-amd64.tar.xz" >/dev/null
+          test "$before" = "$(sudo sha256sum /var/lib/spui-server-panel/state.json)"
           kill -0 "$occupied"
-          ttui version
+          spui version

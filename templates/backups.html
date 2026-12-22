@@ -18,7 +18,7 @@
 </section>
 <section class="section">
   <div class="section-head"><h2>Automatic backups</h2></div>
-  <p class="subtle">ttui keeps the seven newest scheduled backups.</p>
+  <p class="subtle">spui keeps the seven newest scheduled backups.</p>
   {% if schedule.error %}<p class="notice error">{{ schedule.error }}</p>{% endif %}
   {% if schedule.next %}<p class="subtle">Next backup due {{ schedule.next }}. The schedule is checked hourly.</p>{% endif %}
   <form method="post" class="stack">
@@ -40,7 +40,7 @@
   <div class="section-head"><h2>Import backup</h2></div>
   <form method="post" enctype="multipart/form-data" class="row">
     {{ token() }}
-    <label>ttui backup ZIP <input type="file" name="archive" accept=".zip,application/zip" required></label>
+    <label>spui backup ZIP <input type="file" name="archive" accept=".zip,application/zip" required></label>
     <button name="operation" value="import">Import and verify</button>
   </form>
 </section>
@@ -58,7 +58,7 @@
           <td class="mono cell-main">{{ name }}</td>
           <td class="subtle">{{ archive['created'] if archive else 'Unknown' }}</td>
           <td class="subtle">
-            {% if archive %}{{ archive['files']|length }} files · ttui {{ archive['version'] }}{% if archive.get('reason') == 'scheduled' %} · Scheduled{% elif archive.get('reason') == 'pre-update' %} · Before update{% elif archive.get('reason') == 'pre-config' %} · Before configuration change{% endif %}
+            {% if archive %}{{ archive['files']|length }} files · spui {{ archive['version'] }}{% if archive.get('reason') == 'scheduled' %} · Scheduled{% elif archive.get('reason') == 'pre-update' %} · Before update{% elif archive.get('reason') == 'pre-config' %} · Before configuration change{% endif %}
             {% else %}Manifest unreadable{% endif %}
           </td>
           <td class="actions-cell">

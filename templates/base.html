@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}ttui{% endblock %} · ttui</title>
+  <title>{% block title %}spui{% endblock %} · spui</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
   {% block scripts %}{% endblock %}
@@ -31,11 +31,11 @@
 {% if request.endpoint != 'login' %}
 <aside id="sidebar">
   <div class="sidebar-brand">
-    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"></span>ttui</a>
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"></span>spui</a>
   </div>
   <nav class="sidebar-top" aria-label="Sections">
     {% for endpoint, label in [
-      ('dashboard','Dashboard'), ('index','Clients'), ('endpoint','TrustTunnel'),
+      ('dashboard','Dashboard'), ('index','Clients'), ('endpoint','Spui'),
       ('tls_hosts','TLS & Certificates'), ('routing','Xray & Routing'), ('logs','Logs'),
       ('diagnostics','Diagnostics'), ('backups','Backups'), ('updates','Updates'),
       ('panel_settings','Settings')] %}

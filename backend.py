@@ -1,4 +1,4 @@
-"""TrustTunnel files, native export, and systemd integration."""
+"""Spui files, native export, and systemd integration."""
 import json
 from ipaddress import ip_address
 import os
@@ -22,16 +22,16 @@ from routing import DEFAULT_ROUTING, ROUTER_ADDRESS, compile_routing, xray_env
 
 LOCK = RLock()
 ROUTER_FORWARD = {"socks5": {"address": ROUTER_ADDRESS, "extended_auth": False}}
-STATE = Path(os.environ.get("TTUI_STATE", ".ttui")).resolve()
-CONFIG = Path(os.environ.get("TTUI_CONFIG", "/etc/trusttunnel")).resolve()
-ENDPOINT = os.environ.get("TTUI_ENDPOINT", "/opt/trusttunnel/trusttunnel_endpoint")
-XRAY = os.environ.get("TTUI_XRAY", "/opt/ttui/xray/xray")
+STATE = Path(os.environ.get("SPUI_STATE", ".spui")).resolve()
+CONFIG = Path(os.environ.get("SPUI_CONFIG", "/etc/spui")).resolve()
+ENDPOINT = os.environ.get("SPUI_ENDPOINT", "/opt/spui/spui_endpoint")
+XRAY = os.environ.get("SPUI_XRAY", "/opt/spui/xray/xray")
 VPN, HOSTS, ROUTING = CONFIG / "vpn.toml", CONFIG / "hosts.toml", STATE / "routing.json"
 LAUNCH = STATE / "endpoint.json"
 GEO = STATE / "geo"
 GEOFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.dat")
-ENDPOINT_UNIT, ROUTER_UNIT = "trusttunnel.service", "ttui-router.service"
-SYSTEMCTL = os.environ.get("TTUI_SYSTEMCTL", "/usr/bin/systemctl")
+ENDPOINT_UNIT, ROUTER_UNIT = "spui.service", "spui-router.service"
+SYSTEMCTL = os.environ.get("SPUI_SYSTEMCTL", "/usr/bin/systemctl")
 
 @contextmanager
 def configuration_change():
@@ -107,14 +107,14 @@ def active_endpoint():
         time.sleep(2)
         if initial == set(command(args, timeout=3).splitlines()):
             return
-    raise RuntimeError("TrustTunnel exited during startup. Check journalctl -u trusttunnel.")
+    raise RuntimeError("Spui exited during startup. Check journalctl -u spui.")
 
 def managed_path(value, fallback):
     if not isinstance(value if value is not None else fallback, str):
         raise ValueError("The configuration path must be a string.")
     path = (CONFIG / (value or fallback)).resolve()
     if not path.is_relative_to(CONFIG) or path in (CONFIG, VPN, HOSTS):
-        raise ValueError("Client credentials and connection filter files must be inside the TrustTunnel configuration directory.")
+        raise ValueError("Client credentials and connection filter files must be inside the Spui configuration directory.")
     return path
 
 def related(vpn):
@@ -334,9 +334,9 @@ def export_client(name, form):
         args.append(f"--logfile={Path(directory) / 'export.log'}")
         output = command(args, cwd=CONFIG)
     if fmt == "deeplink":
-        link = re.search(r"(?m)^tt://\?\S+", output)
+        link = re.search(r"(?m)^sar://\?\S+", output)
         if not link:
-            raise ValueError("TrustTunnel did not return a link.")
+            raise ValueError("Spui did not return a link.")
         return link.group()
     # A successful native TOML export must itself be parseable.
     tomlkit.parse(output)

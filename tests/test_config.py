@@ -41,7 +41,7 @@ class ConfigTest(unittest.TestCase):
     def test_structured_cascade_compiles_to_native_client_and_socks_outbound(self):
         remote = {"hostname": "vpn.example.com", "addresses": ["vpn.example.com:443"],
                   "username": "client", "password": "secret", "upstream_protocol": "http3"}
-        spec = {**DEFAULT_ROUTING, "outbounds": [{"tag": "vpn", "protocol": "trusttunnel", "endpoint": remote}]}
+        spec = {**DEFAULT_ROUTING, "outbounds": [{"tag": "vpn", "protocol": "spui", "endpoint": remote}]}
         xray, cascades = compile_routing(spec)
         client = tomlkit.parse(cascades[FIRST_CASCADE_PORT])
         self.assertEqual(client["endpoint"], {**remote, "tls_profile": "chrome"})
@@ -55,7 +55,7 @@ class ConfigTest(unittest.TestCase):
         directory = acme.webroot() / ".well-known" / "acme-challenge"
         directory.mkdir(parents=True)
         (directory / "Example_token-1").write_text("known-authorization", encoding="ascii")
-        with patch.dict("os.environ", TTUI_ACME="1"), patch.object(
+        with patch.dict("os.environ", SPUI_ACME="1"), patch.object(
             panel, "settings", return_value={"path": "/private", "secure_cookie": True,
                                              "secret": "test", "password_hash": "test"},
         ):
@@ -66,7 +66,7 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(client.get(acme.CHALLENGE_PREFIX + "unknown").status_code, 404)
             self.assertEqual(client.get(acme.CHALLENGE_PREFIX + "../panel.json").status_code, 404)
             self.assertEqual(client.get("/private/").status_code, 302)
-        with patch.dict("os.environ", TTUI_ACME="0"):
+        with patch.dict("os.environ", SPUI_ACME="0"):
             self.assertIsNone(acme.challenge("Example_token-1"))
 
     def test_renewal_reloads_only_validated_changes_and_remembers_them(self):
@@ -75,7 +75,7 @@ class ConfigTest(unittest.TestCase):
                            encoding="utf-8")
         acme.webroot().mkdir(parents=True)
         self.status.return_value = "active"
-        with patch.dict("os.environ", TTUI_ACME="1"), patch.object(acme, "certbot") as certbot, patch.object(
+        with patch.dict("os.environ", SPUI_ACME="1"), patch.object(acme, "certbot") as certbot, patch.object(
             tls, "existing_pair", return_value={"fingerprint": "version-1"},
         ) as verify:
             acme.renew()
@@ -91,7 +91,7 @@ class ConfigTest(unittest.TestCase):
 
     def test_acme_issue_validates_certbot_output_before_returning_paths(self):
         host = "vpn.example.com"
-        with patch.dict("os.environ", TTUI_ACME="1"), patch.object(acme, "certbot") as certbot, patch.object(
+        with patch.dict("os.environ", SPUI_ACME="1"), patch.object(acme, "certbot") as certbot, patch.object(
             tls, "existing_pair", return_value={"fingerprint": "validated"},
         ) as verify:
             pair, details = acme.issue(host, "admin@example.com")
@@ -289,12 +289,12 @@ class ConfigTest(unittest.TestCase):
         (b.CONFIG / "clients.toml").write_text(tomlkit.dumps({"client": [
             {"username": f"client-{n:02}", "password": "secret"} for n in range(55)
         ]}), encoding="utf-8")
-        config = {"path": "/ttui", "secret": "secret", "password_hash": "test", "secure_cookie": False}
+        config = {"path": "/spui", "secret": "secret", "password_hash": "test", "secure_cookie": False}
         with patch.object(panel, "settings", return_value=config), patch.dict(panel.app.config, SECRET_KEY="secret"):
             client = panel.app.test_client()
             with client.session_transaction() as state:
                 state["auth"] = panel.session_id(config)
-            page = client.get("/ttui/clients?page=2&q=client&status=enabled")
+            page = client.get("/spui/clients?page=2&q=client&status=enabled")
         self.assertIn(b"Page 2 of 2", page.data)
         self.assertIn(b">client-50</span>", page.data)
         self.assertNotIn(b">client-49</span>", page.data)
@@ -339,7 +339,7 @@ class ConfigTest(unittest.TestCase):
     def test_endpoint_preview_updates_native_tables_and_creates_a_backup(self):
         b.VPN.write_text('listen_address = "127.0.0.1:443"\n[listen_protocols.http2]\n', encoding="utf-8")
         b.HOSTS.write_text('[[main_hosts]]\nhostname = "vpn.example.com"\n', encoding="utf-8")
-        config = {"path": "/ttui", "secret": "secret", "username": "admin", "secure_cookie": False,
+        config = {"path": "/spui", "secret": "secret", "username": "admin", "secure_cookie": False,
                   "password_hash": generate_password_hash("example", method="pbkdf2:sha256:1000")}
         fields = {"csrf": "token", "bind": "127.0.0.1", "port": "443", "http1": "on", "http2": "on",
                   "http2.max_frame_size": "32768", "metrics": "on", "metrics.address": "[::1]:1987",
@@ -349,28 +349,28 @@ class ConfigTest(unittest.TestCase):
         fields.update({key: str(default) for key, _, default in endpoint_settings.FIELDS["Timeouts (seconds)"]})
         with patch.object(panel, "settings", return_value=config), patch.dict(panel.app.config, SECRET_KEY="secret"):
             client = panel.app.test_client()
-            login = client.get("/ttui/login")
+            login = client.get("/spui/login")
             csrf = re.compile(rb'name="csrf" value="([^"]+)"')
-            self.assertEqual(client.post("/ttui/login", data={"csrf": csrf.search(login.data)[1].decode(),
+            self.assertEqual(client.post("/spui/login", data={"csrf": csrf.search(login.data)[1].decode(),
                                                               "username": "admin", "password": "example"}).status_code, 302)
-            page = client.get("/ttui/endpoint")
+            page = client.get("/spui/endpoint")
             fields["csrf"] = csrf.search(page.data)[1].decode()
             self.assertIn(b'name="http2.max_frame_size"', page.data)
             self.assertIn(b"data-tabs", page.data)
             self.assertIn(b'data-tab-panel="network"', page.data)
             self.assertIn(b"Services &amp; advanced", page.data)
             fields["revision"] = re.search(rb'name="revision" value="([^"]+)"', page.data)[1].decode()
-            invalid = client.post("/ttui/endpoint", data={**fields, "operation": "preview", "subscription.path": "/ping/vpn"},
+            invalid = client.post("/spui/endpoint", data={**fields, "operation": "preview", "subscription.path": "/ping/vpn"},
                                   follow_redirects=True)
             self.assertIn(b"must not overlap", invalid.data)
-            invalid = client.post("/ttui/endpoint", data={**fields, "operation": "preview", "http1": ""},
+            invalid = client.post("/spui/endpoint", data={**fields, "operation": "preview", "http1": ""},
                                   follow_redirects=True)
             self.assertIn(b"Enable HTTP/1.1", invalid.data)
-            preview = client.post("/ttui/endpoint", data={**fields, "operation": "preview"})
+            preview = client.post("/spui/endpoint", data={**fields, "operation": "preview"})
             self.assertIn(b'max_frame_size = 32768', preview.data)
             fields["candidate"] = re.search(rb'name="candidate" value="([^"]+)"', preview.data)[1].decode()
             self.service.assert_not_called()
-            accepted = client.post("/ttui/endpoint", data={**fields, "operation": "apply"}, follow_redirects=True)
+            accepted = client.post("/spui/endpoint", data={**fields, "operation": "apply"}, follow_redirects=True)
             self.assertIn(b"Previous configuration saved", accepted.data)
         archives = panel.snapshots.history()
         self.assertEqual(archives[0][1]["reason"], "pre-config")
@@ -479,10 +479,10 @@ class ConfigTest(unittest.TestCase):
                 Path(args[args.index(option) + 1]).write_bytes(b"generated PEM")
 
         settings_path = self.directory / "panel.json"
-        b.write_json(settings_path, {"path": "/ttui", "secret": "secret", "username": "admin", "address": ""})
+        b.write_json(settings_path, {"path": "/spui", "secret": "secret", "username": "admin", "address": ""})
         fields = {"hostname": "vpn.local", "bind": "0.0.0.0", "port": "443", "username": "first",
                   "public_address": "203.0.113.5:443"}
-        config = {"path": "/ttui", "secret": "secret", "username": "admin", "address": ""}
+        config = {"path": "/spui", "secret": "secret", "username": "admin", "address": ""}
         with patch.object(panel, "SETTINGS", settings_path), patch.object(panel, "settings", return_value=config), \
                 patch.dict(panel.app.config, SECRET_KEY="secret"), patch.object(b, "command", side_effect=certificate):
             with panel.app.test_request_context("/setup", method="POST", data={**fields, "public_address": "nope:443"}):
@@ -508,16 +508,16 @@ class ConfigTest(unittest.TestCase):
         self.service.assert_not_called()
 
     def test_setup_error_preserves_fields_until_the_form_is_shown(self):
-        config = {"path": "/ttui", "secret": "secret", "username": "admin", "secure_cookie": False,
+        config = {"path": "/spui", "secret": "secret", "username": "admin", "secure_cookie": False,
                   "password_hash": generate_password_hash("example", method="pbkdf2:sha256:1000")}
         with patch.object(panel, "settings", return_value=config), patch.dict(panel.app.config, SECRET_KEY="secret"), \
-                patch.dict("os.environ", TTUI_ACME="1"):
+                patch.dict("os.environ", SPUI_ACME="1"):
             client = panel.app.test_client()
-            login = client.get("/ttui/login")
+            login = client.get("/spui/login")
             token = re.search(rb'name="csrf" value="([^"]+)"', login.data)[1].decode()
-            client.post("/ttui/login", data={"csrf": token, "username": "admin", "password": "example"})
-            token = re.search(rb'name="csrf" value="([^"]+)"', client.get("/ttui/endpoint").data)[1].decode()
-            response = client.post("/ttui/setup", data={"csrf": token, "hostname": "vpn.example.com",
+            client.post("/spui/login", data={"csrf": token, "username": "admin", "password": "example"})
+            token = re.search(rb'name="csrf" value="([^"]+)"', client.get("/spui/endpoint").data)[1].decode()
+            response = client.post("/spui/setup", data={"csrf": token, "hostname": "vpn.example.com",
                                    "bind": "127.0.0.1", "port": "65536", "username": "laptop",
                                    "quic": "on", "acme_email": "admin@example.com", "acme_terms": "on"},
                                    follow_redirects=True)
@@ -527,7 +527,7 @@ class ConfigTest(unittest.TestCase):
             self.assertIn(b'name="acme_email" type="email" maxlength="254" value="admin@example.com"', response.data)
             self.assertIn(b'name="quic" checked', response.data)
             self.assertIn(b'name="acme_terms" type="checkbox" checked', response.data)
-            self.assertNotIn(b'value="vpn.example.com"', client.get("/ttui/endpoint").data)
+            self.assertNotIn(b'value="vpn.example.com"', client.get("/spui/endpoint").data)
 
     def test_routing_does_not_start_stopped_services(self):
         self.write_vpn()
@@ -598,7 +598,7 @@ class ConfigTest(unittest.TestCase):
         running = "ActiveState=active\nMainPID=123\n"
         with patch.object(b.time, "sleep"), \
                 patch.object(b, "command", side_effect=[running, running.replace("123", "456")]) as command:
-            with self.assertRaisesRegex(RuntimeError, "TrustTunnel"):
+            with self.assertRaisesRegex(RuntimeError, "Spui"):
                 self.real_active_endpoint()
         self.assertEqual(command.call_count, 2)
 
@@ -626,7 +626,7 @@ class ConfigTest(unittest.TestCase):
         new = old.replace('"old"', '"new"')
         (b.CONFIG / "old.toml").write_text(old, encoding="utf-8")
         (b.CONFIG / "new.toml").write_text(new, encoding="utf-8")
-        config = {"path": "/ttui", "secret": "secret", "password_hash": "test", "secure_cookie": False}
+        config = {"path": "/spui", "secret": "secret", "password_hash": "test", "secure_cookie": False}
         with patch.object(panel, "settings", return_value=config), patch.dict(panel.app.config, SECRET_KEY="secret"):
             client = panel.app.test_client()
             with client.session_transaction() as session:
@@ -636,9 +636,9 @@ class ConfigTest(unittest.TestCase):
             data["revision"] = panel.revision(panel.server_sources()[2])
             data["vpn"] = vpn.replace("old.toml", "new.toml")
             edited = {**data, "credentials": old.replace("secret", "changed")}
-            self.assertEqual(client.post("/ttui/endpoint/source", data=edited).status_code, 400)
+            self.assertEqual(client.post("/spui/endpoint/source", data=edited).status_code, 400)
             data["credentials"] = old.replace("\n", "\r\n")
-            self.assertEqual(client.post("/ttui/endpoint/source", data=data).status_code, 302)
+            self.assertEqual(client.post("/spui/endpoint/source", data=data).status_code, 302)
         self.assertEqual((b.CONFIG / "new.toml").read_text(encoding="utf-8"), new)
         self.assertIn("new.toml", b.read(b.VPN))
 

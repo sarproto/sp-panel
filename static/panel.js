@@ -3,7 +3,7 @@
 document.documentElement.classList.replace("no-js", "js");
 
 /* Theme: dark by default, remember an explicit choice. */
-const THEME_KEY = "ttui-theme";
+const THEME_KEY = "spui-theme";
 const pageRoot = document.documentElement;
 try {
   const stored = localStorage.getItem(THEME_KEY);

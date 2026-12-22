@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repository=https://github.com/trusttunnel-ui/ttui-panel
-panel=/opt/ttui
-endpoint=/opt/trusttunnel/trusttunnel_endpoint
+repository=https://github.com/trusttunnel-ui/spui-panel
+panel=/opt/spui
+endpoint=/opt/spui/spui_endpoint
 units=/etc/systemd/system
-sudoers=/etc/sudoers.d/ttui
-launcher=/usr/local/bin/ttui
-managed_units=(ttui.service trusttunnel.service ttui-router.service)
-support_units=(ttui-acme.service ttui-acme.timer ttui-metrics.service ttui-metrics.timer ttui-backups.service ttui-backups.timer ttui-update.service)
+sudoers=/etc/sudoers.d/spui
+launcher=/usr/local/bin/spui
+managed_units=(spui.service spui.service spui-router.service)
+support_units=(spui-acme.service spui-acme.timer spui-metrics.service spui-metrics.timer spui-backups.service spui-backups.timer spui-update.service)
 endpoint_tag=v1.3.1
 client_tag=v1.3.0
 xray_tag=v26.11.9
@@ -26,10 +26,10 @@ EOF
 
 start_queued_update() {
     local version installed
-    version=$(runuser -u ttui -- /usr/bin/python3 -I -c '
+    version=$(runuser -u spui -- /usr/bin/python3 -I -c '
 import os, stat, sys
 
-with os.fdopen(os.open("/var/lib/ttui/update-request", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as request:
+with os.fdopen(os.open("/var/lib/spui/update-request", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as request:
     if not stat.S_ISREG(os.fstat(request.fileno()).st_mode):
         sys.exit("Skip an invalid update request file.")
     version = request.read(65)
@@ -102,15 +102,15 @@ EOF
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
     systemctl enable caddy.service
     systemctl restart caddy.service
-    systemctl enable --now ttui-acme.timer
+    systemctl enable --now spui-acme.timer
     if ! curl -fsS --retry 12 --retry-all-errors --retry-delay 5 --max-time 5 \
-        --resolve "$domain:443:127.0.0.1" "https://$domain/ttui/login" -o /dev/null; then
+        --resolve "$domain:443:127.0.0.1" "https://$domain/spui/login" -o /dev/null; then
         echo "Panel is installed, but HTTPS verification failed. Check DNS, ports 80/443, and journalctl -u caddy." >&2
         return 1
     fi
     local status
     status=$(curl -fsS --max-time 5 --resolve "$domain:443:127.0.0.1" -o /dev/null \
-        -w '%{http_code}' "https://$domain/ttui/")
+        -w '%{http_code}' "https://$domain/spui/")
     if [[ $status != 302 ]]; then
         echo "HTTPS panel did not redirect the unauthenticated request to sign-in." >&2
         return 1
@@ -130,17 +130,17 @@ fetch_release() (
     fi
     work=$(mktemp -d)
     trap 'rm -rf -- "$work"' EXIT
-    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/ttui.tar.xz" -o "$work/ttui.tar.xz"
-    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/ttui.tar.xz.sha256" -o "$work/ttui.tar.xz.sha256"
-    read -r digest filename extra < "$work/ttui.tar.xz.sha256"
+    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/spui.tar.xz" -o "$work/spui.tar.xz"
+    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/spui.tar.xz.sha256" -o "$work/spui.tar.xz.sha256"
+    read -r digest filename extra < "$work/spui.tar.xz.sha256"
     filename=${filename#\*}
-    if [[ ! $digest =~ ^[a-f0-9]{64}$ || $filename != ttui.tar.xz || -n $extra ]]; then
+    if [[ ! $digest =~ ^[a-f0-9]{64}$ || $filename != spui.tar.xz || -n $extra ]]; then
         echo "Invalid release checksum." >&2
         exit 1
     fi
-    printf '%s *%s\n' "$digest" "$work/ttui.tar.xz" | sha256sum --check --status
+    printf '%s *%s\n' "$digest" "$work/spui.tar.xz" | sha256sum --check --status
     mkdir "$work/source"
-    tar -xJf "$work/ttui.tar.xz" -C "$work/source"
+    tar -xJf "$work/spui.tar.xz" -C "$work/source"
     if [[ $version != latest && "$(cat "$work/source/VERSION")" != "$version" ]]; then
         echo "Release asset version mismatch." >&2
         exit 1
@@ -156,7 +156,7 @@ download() {
 
 seed_geofile() {
     # shellcheck disable=SC2016
-    runuser -u ttui -- bash -c '
+    runuser -u spui -- bash -c '
         set -e
         umask 077
         target=$1
@@ -201,7 +201,7 @@ restore_install() {
         if [[ -e $backup/$file ]]; then
             cp -a -- "$backup/$file" "$file" || failed=1
         else
-            if [[ -e $file && $file == "$units/ttui-"*.timer ]]; then
+            if [[ -e $file && $file == "$units/spui-"*.timer ]]; then
                 systemctl disable --now "${file##*/}" || failed=1
             fi
             rm -f -- "$file" || failed=1
@@ -221,7 +221,7 @@ backup_before_update() (
     chmod 0755 "$snapshot_tool"
     install -m 0644 "$source_dir/"{auth,backend,backups,certificates,routing}.py "$snapshot_tool/"
     cd "$snapshot_tool"
-    runuser -u ttui -- env TTUI_STATE="$state" "$panel/venv/bin/python" -c '
+    runuser -u spui -- env SPUI_STATE="$state" "$panel/venv/bin/python" -c '
 import sys
 import backend
 import backups
@@ -243,7 +243,7 @@ finish_update() {
             journalctl -u "$unit" -n 8 --no-pager >&2 || true
         done
         if ! restore_install "$backup" "$@"; then
-            recovery=$(mktemp -d /var/tmp/ttui-recovery.XXXXXX)
+            recovery=$(mktemp -d /var/tmp/spui-recovery.XXXXXX)
             cp -a -- "$backup"/. "$recovery"
             echo "Automatic recovery failed. Backup: $recovery" >&2
         fi
@@ -256,7 +256,7 @@ main() {
     local domain='' access='' adding_https=0 panel_port=8080 port_set=0
     local -a packages=(ca-certificates curl iproute2 openssl python3 python3-venv sudo unzip util-linux xz-utils)
     local architecture xray_arch endpoint_sha client_sha xray_sha
-    local config=/etc/trusttunnel state=/var/lib/ttui
+    local config=/etc/spui state=/var/lib/spui
     local -a forwarded=() active=()
     local unit file directory credentials bind port recovery
     if [[ $# == 1 && $1 == --release-info ]]; then
@@ -269,27 +269,27 @@ main() {
         return
     fi
     if [[ ${1:-} == version || ( $# == 1 && ${1:-} == --version ) ]]; then
-        if [[ -r $panel/VERSION ]]; then cat "$panel/VERSION"; else echo "ttui version unavailable." >&2; return 1; fi
+        if [[ -r $panel/VERSION ]]; then cat "$panel/VERSION"; else echo "spui version unavailable." >&2; return 1; fi
         return
     fi
     if [[ ${1:-} == info || ( $# == 1 && ${1:-} == --info ) ]]; then
-        if [[ ! -r $panel/VERSION ]]; then echo "ttui is not installed." >&2; return 1; fi
-        bind=$(sed -n 's/^TTUI_BIND=//p' /etc/default/ttui 2>/dev/null | tail -n 1) || true
-        port=$(sed -n 's/^TTUI_PORT=//p' /etc/default/ttui 2>/dev/null | tail -n 1) || true
+        if [[ ! -r $panel/VERSION ]]; then echo "spui is not installed." >&2; return 1; fi
+        bind=$(sed -n 's/^SPUI_BIND=//p' /etc/default/spui 2>/dev/null | tail -n 1) || true
+        port=$(sed -n 's/^SPUI_PORT=//p' /etc/default/spui 2>/dev/null | tail -n 1) || true
         bind=${bind:-0.0.0.0}
         port=${port:-8080}
-        echo "ttui $(cat "$panel/VERSION")"
+        echo "spui $(cat "$panel/VERSION")"
         if [[ $bind == 127.0.0.1 || $bind == ::1 ]]; then
-            echo "Panel: http://127.0.0.1:$port/ttui/"
+            echo "Panel: http://127.0.0.1:$port/spui/"
             echo "SSH tunnel: ssh -L $port:127.0.0.1:$port USER@SERVER"
         elif [[ $bind == 0.0.0.0 || $bind == :: ]]; then
-            echo "Panel: http://$(public_ip):$port/ttui/"
+            echo "Panel: http://$(public_ip):$port/spui/"
             echo "Open TCP $port in the cloud/host firewall if it is unreachable."
         else
-            echo "Panel: http://$bind:$port/ttui/"
+            echo "Panel: http://$bind:$port/spui/"
         fi
-        if [[ -r /root/ttui-signin.txt ]]; then
-            echo "Credentials: sudo cat /root/ttui-signin.txt"
+        if [[ -r /root/spui-signin.txt ]]; then
+            echo "Credentials: sudo cat /root/spui-signin.txt"
         fi
         return
     fi
@@ -299,30 +299,30 @@ main() {
         if [[ -n ${2:-} ]]; then
             recovery=$2
         else
-            recovery=$(ls -dt /var/tmp/ttui-recovery.* 2>/dev/null | head -n 1) || true
+            recovery=$(ls -dt /var/tmp/spui-recovery.* 2>/dev/null | head -n 1) || true
         fi
         if [[ -z $recovery || ! -d $recovery/panel ]]; then
             echo "No recovery backup found. Pass the directory printed in the update log." >&2
             return 1
         fi
-        systemctl stop ttui.service ttui-router.service trusttunnel.service 2>/dev/null || true
+        systemctl stop spui.service spui-router.service spui.service 2>/dev/null || true
         rm -rf -- "$panel.rejected"
         mv -- "$panel" "$panel.rejected" 2>/dev/null || true
         cp -a -- "$recovery/panel" "$panel"
         if [[ -d $recovery/etc/systemd/system ]]; then
             cp -a -- "$recovery/etc/systemd/system/." /etc/systemd/system/
         fi
-        if [[ -f $recovery/etc/sudoers.d/ttui ]]; then
-            install -m 0440 -- "$recovery/etc/sudoers.d/ttui" /etc/sudoers.d/ttui
+        if [[ -f $recovery/etc/sudoers.d/spui ]]; then
+            install -m 0440 -- "$recovery/etc/sudoers.d/spui" /etc/sudoers.d/spui
         fi
-        if [[ -f $recovery/opt/trusttunnel/trusttunnel_endpoint ]]; then
-            install -m 0755 -- "$recovery/opt/trusttunnel/trusttunnel_endpoint" "$endpoint"
+        if [[ -f $recovery/opt/spui/spui_endpoint ]]; then
+            install -m 0755 -- "$recovery/opt/spui/spui_endpoint" "$endpoint"
         fi
         systemctl daemon-reload
-        if systemctl start ttui.service && wait_service ttui.service; then
-            echo "Recovered ttui $(cat "$panel/VERSION" 2>/dev/null || true). Open it with: sudo ttui info"
+        if systemctl start spui.service && wait_service spui.service; then
+            echo "Recovered spui $(cat "$panel/VERSION" 2>/dev/null || true). Open it with: sudo spui info"
         else
-            echo "Files restored, but the panel did not start. Check: journalctl -u ttui.service" >&2
+            echo "Files restored, but the panel did not start. Check: journalctl -u spui.service" >&2
             return 1
         fi
         return
@@ -337,7 +337,7 @@ main() {
             --local) access=local; forwarded+=(--local) ;;
             --external-proxy) access=external; forwarded+=(--external-proxy) ;;
             --newer-only) newer_only=1; forwarded+=(--newer-only) ;;
-            *) echo "Usage: ttui [info|version|update|recover [DIR]] [--version YY.MM.DD | --source DIR] [--domain HOST | --local | --external-proxy] [--port PORT]" >&2; return 2 ;;
+            *) echo "Usage: spui [info|version|update|recover [DIR]] [--version YY.MM.DD | --source DIR] [--domain HOST | --local | --external-proxy] [--port PORT]" >&2; return 2 ;;
         esac
         shift
     done
@@ -351,13 +351,13 @@ main() {
         return
     fi
     if [[ $version != latest ]]; then echo "Choose --version or --source." >&2; return 2; fi
-    exec 9>/run/lock/ttui-install.lock
-    flock -n 9 || { echo "Another ttui installation is in progress." >&2; return 1; }
+    exec 9>/run/lock/spui-install.lock
+    flock -n 9 || { echo "Another spui installation is in progress." >&2; return 1; }
     target=$(cat "$source_dir/VERSION")
     [[ $target =~ ^$version_re$ ]] || {
         echo "Invalid VERSION file." >&2; return 1;
     }
-    echo "Installing ttui $target (web panel and TrustTunnel tools)."
+    echo "Installing spui $target (web panel and Spui tools)."
     if [[ -f $state/panel.json && -f $panel/app.py && -x $panel/venv/bin/python ]]; then
         updating=1
         if [[ -f $panel/VERSION ]]; then
@@ -373,7 +373,7 @@ main() {
         fi
     fi
     if (( newer_only && ! updating )); then
-        echo "An existing ttui installation is required." >&2
+        echo "An existing spui installation is required." >&2
         return 1
     fi
     if [[ ! $panel_port =~ ^[1-9][0-9]{0,4}$ ]] || (( 10#$panel_port < 1024 || 10#$panel_port > 65535 )); then
@@ -381,7 +381,7 @@ main() {
         return 2
     fi
     if (( updating && port_set )); then
-        echo "Updates keep the existing panel port. Change TTUI_PORT in /etc/default/ttui and the proxy configuration instead." >&2
+        echo "Updates keep the existing panel port. Change SPUI_PORT in /etc/default/spui and the proxy configuration instead." >&2
         return 2
     fi
     if [[ -n $domain && -n $access ]]; then
@@ -407,13 +407,13 @@ main() {
         echo "An unmanaged $launcher already exists." >&2
         return 1
     fi
-    if systemctl cat trusttunnel.service >/dev/null 2>&1 \
-        && ! grep -Fxq '# Managed by ttui' "$units/trusttunnel.service" 2>/dev/null; then
-        echo "An existing unmanaged trusttunnel.service was found. See the migration notes." >&2
+    if systemctl cat spui.service >/dev/null 2>&1 \
+        && ! grep -Fxq '# Managed by spui' "$units/spui.service" 2>/dev/null; then
+        echo "An existing unmanaged spui.service was found. See the migration notes." >&2
         return 1
     fi
     if (( ! updating )) && [[ ! -f "$config/vpn.toml" || ! -f "$config/hosts.toml" ]]; then
-        echo "You will configure TrustTunnel in the web panel after signing in."
+        echo "You will configure Spui in the web panel after signing in."
     fi
     architecture=$(uname -m)
     case "$architecture" in
@@ -446,9 +446,9 @@ main() {
     # shellcheck disable=SC2064
     trap "rm -rf -- $(printf '%q' "$work")" EXIT
     mkdir "$work/endpoint" "$work/client" "$work/xray"
-    download "https://github.com/TrustTunnel/TrustTunnel/releases/download/$endpoint_tag/trusttunnel-$endpoint_tag-linux-$architecture.tar.gz" \
+    download "https://github.com/Spui/Spui/releases/download/$endpoint_tag/spui-$endpoint_tag-linux-$architecture.tar.gz" \
         "$endpoint_sha" "$work/endpoint.tar.gz"
-    download "https://github.com/TrustTunnel/TrustTunnelClient/releases/download/$client_tag/trusttunnel_client-$client_tag-linux-$architecture.tar.gz" \
+    download "https://github.com/Spui/SpuiClient/releases/download/$client_tag/spui_client-$client_tag-linux-$architecture.tar.gz" \
         "$client_sha" "$work/client.tar.gz"
     download "https://github.com/XTLS/Xray-core/releases/download/$xray_tag/Xray-linux-$xray_arch.zip" \
         "$xray_sha" "$work/xray.zip"
@@ -467,25 +467,25 @@ main() {
                 (cd / && cp -a --parents -- "${file#/}" "$backup")
             fi
         done
-        for unit in ttui-router.service trusttunnel.service ttui.service; do
+        for unit in spui-router.service spui.service spui.service; do
             if systemctl is-active --quiet "$unit"; then active+=("$unit"); fi
         done
         trap 'finish_update "$?" "$backup" "${active[@]}"' EXIT
         trap 'exit 130' INT
         trap 'exit 143' TERM
     fi
-    id ttui >/dev/null 2>&1 || useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin ttui
+    id spui >/dev/null 2>&1 || useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin spui
     for directory in "$state" "$config"; do
         if [[ -L $directory ]]; then
             echo "Expected a regular directory at $directory." >&2
             exit 1
         fi
-        if [[ ! -d $directory ]]; then install -d -m 0750 -o ttui -g ttui "$directory"; fi
+        if [[ ! -d $directory ]]; then install -d -m 0750 -o spui -g spui "$directory"; fi
     done
-    runuser -u ttui -- mkdir -m 0750 -p -- "$state/geo"
-    install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static" /opt/trusttunnel
-    install -m 0755 "$(find "$work/endpoint" -type f -name trusttunnel_endpoint -print -quit)" "$endpoint"
-    install -m 0755 "$(find "$work/client" -type f -name trusttunnel_client -print -quit)" "$panel/trusttunnel_client"
+    runuser -u spui -- mkdir -m 0750 -p -- "$state/geo"
+    install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static" /opt/spui
+    install -m 0755 "$(find "$work/endpoint" -type f -name spui_endpoint -print -quit)" "$endpoint"
+    install -m 0755 "$(find "$work/client" -type f -name spui_client -print -quit)" "$panel/spui_client"
     install -m 0755 "$work/xray/xray" "$panel/xray/xray"
     for file in geoip.dat geosite.dat; do
         seed_geofile "$state/geo/$file" "$work/xray/$file"
@@ -500,13 +500,13 @@ main() {
     chmod -R a+rX "$panel/venv"
     install -m 0644 "$source_dir"/systemd/*.service "$units/"
     install -m 0644 "$source_dir"/systemd/*.timer "$units/"
-    install -m 0440 "$source_dir/systemd/ttui.sudoers" /etc/sudoers.d/ttui
-    visudo -cf /etc/sudoers.d/ttui
+    install -m 0440 "$source_dir/systemd/spui.sudoers" /etc/sudoers.d/spui
+    visudo -cf /etc/sudoers.d/spui
     if (( adding_https )); then
-        install -d -m 0755 "$units/ttui.service.d"
-        printf '[Service]\nEnvironment=TTUI_REQUIRE_HTTPS=1\n' >"$units/ttui.service.d/10-https.conf"
+        install -d -m 0755 "$units/spui.service.d"
+        printf '[Service]\nEnvironment=SPUI_REQUIRE_HTTPS=1\n' >"$units/spui.service.d/10-https.conf"
         if [[ -n $domain ]]; then
-            printf 'Environment=TTUI_ACME=1\n' >>"$units/ttui.service.d/10-https.conf"
+            printf 'Environment=SPUI_ACME=1\n' >>"$units/spui.service.d/10-https.conf"
         fi
     fi
     systemctl daemon-reload
@@ -514,25 +514,25 @@ main() {
     if (( ! updating )); then
         bind_address=0.0.0.0
         [[ $access == ip ]] || bind_address=127.0.0.1
-        touch /etc/default/ttui
+        touch /etc/default/spui
         awk -v port="$panel_port" -v bind="$bind_address" \
-            '!/^TTUI_PORT=/ && !/^TTUI_BIND=/{print} END{print "TTUI_PORT=" port; print "TTUI_BIND=" bind}' \
-            /etc/default/ttui >"$work/ttui.default"
-        install -m 0644 "$work/ttui.default" /etc/default/ttui
-        credentials=$(runuser -u ttui -- env TTUI_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --init)
+            '!/^SPUI_PORT=/ && !/^SPUI_BIND=/{print} END{print "SPUI_PORT=" port; print "SPUI_BIND=" bind}' \
+            /etc/default/spui >"$work/spui.default"
+        install -m 0644 "$work/spui.default" /etc/default/spui
+        credentials=$(runuser -u spui -- env SPUI_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --init)
         panel_url=''
         if [[ -n $domain ]]; then
-            panel_url="https://$domain/ttui/"
+            panel_url="https://$domain/spui/"
         elif [[ $access == ip ]]; then
-            panel_url="http://$(public_ip):$panel_port/ttui/"
+            panel_url="http://$(public_ip):$panel_port/spui/"
         elif [[ $access == local ]]; then
-            panel_url="http://127.0.0.1:$panel_port/ttui/"
+            panel_url="http://127.0.0.1:$panel_port/spui/"
         fi
-        runuser -u ttui -- env TTUI_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --panel-info
+        runuser -u spui -- env SPUI_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --panel-info
         echo
-        systemctl enable ttui.service trusttunnel.service
+        systemctl enable spui.service spui.service
         panel_state=ok
-        if ! systemctl restart ttui.service || ! wait_service ttui.service; then
+        if ! systemctl restart spui.service || ! wait_service spui.service; then
             panel_state=failed
         fi
         ln -sfn "$panel/install.sh" "$launcher"
@@ -542,24 +542,24 @@ main() {
             fi
         fi
         if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]]; then
-            if ! systemctl restart trusttunnel.service || ! wait_service trusttunnel.service; then
-                echo "TrustTunnel failed to start. The panel is still running. Check journalctl -u trusttunnel.service." >&2
+            if ! systemctl restart spui.service || ! wait_service spui.service; then
+                echo "Spui failed to start. The panel is still running. Check journalctl -u spui.service." >&2
             fi
         fi
         {
-            echo "ttui $target"
+            echo "spui $target"
             if [[ -n $panel_url ]]; then echo "Panel: $panel_url"; fi
-            if [[ $access == external ]]; then echo "Panel: /ttui/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
+            if [[ $access == external ]]; then echo "Panel: /spui/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
             if [[ -n $credentials ]]; then printf '%s\n' "$credentials"; else echo "Existing administrator password kept."; fi
-        } >/root/ttui-signin.txt
-        chmod 600 /root/ttui-signin.txt
+        } >/root/spui-signin.txt
+        chmod 600 /root/spui-signin.txt
         echo
         echo "============================================================"
-        echo " ttui $target is installed"
+        echo " spui $target is installed"
         if [[ -n $panel_url ]]; then
             echo " Open in a browser:  $panel_url"
         elif [[ $access == external ]]; then
-            echo " Open /ttui/ on your HTTPS origin (proxy -> 127.0.0.1:$panel_port)."
+            echo " Open /spui/ on your HTTPS origin (proxy -> 127.0.0.1:$panel_port)."
         fi
         if [[ -n $credentials ]]; then
             echo " Username:           admin"
@@ -567,10 +567,10 @@ main() {
         else
             echo " Sign-in:            existing administrator password kept."
         fi
-        echo " Saved to:           /root/ttui-signin.txt"
+        echo " Saved to:           /root/spui-signin.txt"
         if [[ $panel_state == failed ]]; then
             echo " WARNING: the panel service did not start." >&2
-            echo " Check: journalctl -u ttui.service" >&2
+            echo " Check: journalctl -u spui.service" >&2
         fi
         if [[ $access == ip ]]; then
             echo " Not reachable? Open TCP $panel_port in the cloud/host firewall,"
@@ -579,23 +579,23 @@ main() {
             echo " SSH tunnel: ssh -L $panel_port:127.0.0.1:$panel_port USER@SERVER"
         fi
         echo "============================================================"
-        echo " Later: sudo ttui info"
+        echo " Later: sudo spui info"
         echo
     fi
     for unit in "${active[@]}"; do
         if systemctl restart "$unit" && wait_service "$unit"; then
             continue
         fi
-        if [[ $unit == ttui.service ]]; then
+        if [[ $unit == spui.service ]]; then
             echo "The panel failed to start after the update." >&2
             exit 1
         fi
         echo "Warning: $unit did not restart. Check: journalctl -u $unit" >&2
     done
     ln -sfn "$panel/install.sh" "$launcher"
-    systemctl enable --now ttui-metrics.timer ttui-backups.timer
+    systemctl enable --now spui-metrics.timer spui-backups.timer
     )
-    echo "ttui $target installed. Open the panel with: sudo ttui info"
+    echo "spui $target installed. Open the panel with: sudo spui info"
 }
 
 main "$@"

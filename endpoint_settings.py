@@ -1,4 +1,4 @@
-"""Native fields exposed by the TrustTunnel Endpoint form."""
+"""Native fields exposed by the Spui Endpoint form."""
 import re
 from ipaddress import ip_address, ip_network
 from typing import NamedTuple
@@ -162,7 +162,7 @@ def validate(vpn, hosts):
             raise ValueError("The reverse proxy path must start with /.")
     if "metrics" in vpn:
         if "http1" not in vpn.get("listen_protocols", {}):
-            raise ValueError("Enable HTTP/1.1 to use the metrics listener in TrustTunnel 1.3.1.")
+            raise ValueError("Enable HTTP/1.1 to use the metrics listener in Spui 1.3.1.")
         host_port(vpn["metrics"].get("address", "127.0.0.1:1987"), "Metrics listener")
     if "subscription" in vpn:
         sub = vpn["subscription"]
