@@ -64,7 +64,7 @@ jobs:
           bash scripts/package.sh "$RELEASE_TAG"
           bash scripts/smoke-install.sh
           if [ -d ttui-server-panel ]; then
-            bash ttui-server-panel/scripts/build-release.sh dist/ttui-server-panel
+            bash ttui-server-panel/scripts/build-release.sh "$PWD/dist/ttui-server-panel"
           fi
       - name: Publish GitHub release
         env:
