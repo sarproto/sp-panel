@@ -42,7 +42,7 @@ smoke
 for config in vpn hosts credentials; do
     sudo test ! -e "/etc/spui/$config.toml"
 done
-if systemctl is-active --quiet spui.service; then
+if systemctl is-active --quiet spui-endpoint.service; then
     echo "Spui started before web setup." >&2
     exit 1
 fi
@@ -346,7 +346,7 @@ fi
 sudo -u spui sed -i -E 's/("next": )"[^"]+"/\1"2000-01-01T00:00:00+00:00"/' /var/lib/spui/backup-schedule.json
 sudo systemctl start spui-backups.service
 sudo grep -Fq -- '-auto.zip' /var/lib/spui/backup-schedule.json
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 printf '20.01.01\n' | sudo -u spui tee /var/lib/spui/update-request >/dev/null
 sudo -u spui sudo -n /usr/bin/systemctl start --no-block spui-update.service
 for _ in {1..20}; do
@@ -373,7 +373,7 @@ install_panel
 grep -Eq '^Configuration backup: spui-.+\.zip$' "$work/install.log"
 test "$(spui version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 snapshot | diff - "$work/before"
 
 # A live process serving a broken sign-in page must still trigger rollback.
@@ -387,5 +387,5 @@ fi
 grep -q 'Restoring previous installation' "$work/install.log"
 test "$(spui version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 snapshot | diff - "$work/before"
