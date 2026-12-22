@@ -1,5 +1,16 @@
 __pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
 .venv/
 .ttui/
 dist/
 .openchamber/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+SPECIFICATION.md
