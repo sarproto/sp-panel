@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Connection filters{% endblock %}
 {% block content %}
-{{ heading('Connection filters', 'Spui applies the first matching rule and allows unmatched connections.') }}
+{{ heading('Connection filters', 'Sp applies the first matching rule and allows unmatched connections.') }}
 {% macro rule(index, values) %}
 <tr data-filter-row>
   <td>
@@ -57,7 +57,7 @@
   <div class="tab-actions">
     <button name="operation" value="preview">Preview changes</button>
     {% if preview %}<button class="primary" name="operation" value="apply">Apply and restart</button>{% endif %}
-    <a class="button" href="{{ url_for('endpoint') }}">Spui settings</a>
+    <a class="button" href="{{ url_for('endpoint') }}">Sp settings</a>
   </div>
 </form>
 {% endblock %}

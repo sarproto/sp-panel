@@ -12,7 +12,7 @@ import certificates as tls
 CHALLENGE_PREFIX = "/.well-known/acme-challenge/"
 
 def enabled():
-    return os.environ.get("SPUI_ACME") == "1"
+    return os.environ.get("SP_ACME") == "1"
 
 def webroot():
     return b.STATE / "acme" / "webroot"
@@ -80,4 +80,4 @@ def renew():
     if b.service_state(b.ENDPOINT_UNIT) == "active":
         b.service("reload", b.ENDPOINT_UNIT)
         b.write_json(marker, fingerprints)
-        print(f"Reloaded Spui with {len(fingerprints)} managed certificate(s).")
+        print(f"Reloaded Sp with {len(fingerprints)} managed certificate(s).")

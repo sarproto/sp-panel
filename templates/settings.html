@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Settings{% endblock %}
 {% block content %}
-{{ heading('Settings', 'Web access and administrator settings.', 'spui ' ~ version) }}
+{{ heading('Settings', 'Web access and administrator settings.', 'sp ' ~ version) }}
 <form method="post" action="{{ url_for('save_settings') }}">
   {{ token() }}
   <section class="section">
@@ -21,7 +21,7 @@
   <section class="section">
     <div class="section-head"><h2>Connection exports</h2></div>
     <div class="settings">
-      {% call setting('Public Spui address', 'Host and port offered in client exports. Defaults to the first VPN TLS host.', 'setting-address') %}
+      {% call setting('Public Sp address', 'Host and port offered in client exports. Defaults to the first VPN TLS host.', 'setting-address') %}
       <input id="setting-address" name="address" value="{{ config.address }}" placeholder="vpn.example.com:443" spellcheck="false">
       {% endcall %}
     </div>

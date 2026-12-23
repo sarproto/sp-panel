@@ -50,7 +50,7 @@ class UpdatesTest(unittest.TestCase):
                                              updates.UNIT], timeout=5)
 
     def test_updates_requires_authentication_csrf_password_and_reviewed_tag(self):
-        config = {"path": "/spui", "secret": "test-secret", "username": "admin", "secure_cookie": False,
+        config = {"path": "/sp", "secret": "test-secret", "username": "admin", "secure_cookie": False,
                   "password_hash": generate_password_hash("correct", method="pbkdf2:sha256:1000")}
         latest = {"tag": "26.11.26", "compatible": True, "url": updates.REPOSITORY, "components": {},
                   "problem": None, "notes": "<script>release note</script>"}
@@ -60,19 +60,19 @@ class UpdatesTest(unittest.TestCase):
                 patch.object(updates, "latest", return_value=latest) as check, patch.object(updates, "queue") as queue, \
                 patch.object(updates, "status", return_value=status):
             client = panel.app.test_client()
-            self.assertTrue(client.get("/spui/updates").location.endswith("/spui/login"))
-            response = client.get("/spui/login")
+            self.assertTrue(client.get("/sp/updates").location.endswith("/sp/login"))
+            response = client.get("/sp/login")
             token = re.search(rb'name="csrf" value="([^\"]+)"', response.data)[1].decode()
-            client.post("/spui/login", data={"csrf": token, "username": "admin", "password": "correct"})
-            response = client.get("/spui/updates")
+            client.post("/sp/login", data={"csrf": token, "username": "admin", "password": "correct"})
+            response = client.get("/sp/updates")
             token = re.search(rb'name="csrf" value="([^\"]+)"', response.data)[1].decode()
-            self.assertEqual(client.post("/spui/updates", data={"operation": "check"}).status_code, 403)
-            response = client.post("/spui/updates", data={"csrf": token, "operation": "check"})
+            self.assertEqual(client.post("/sp/updates", data={"operation": "check"}).status_code, 403)
+            response = client.post("/sp/updates", data={"csrf": token, "operation": "check"})
             self.assertIn(b"&lt;script&gt;release note", response.data)
             data = {"csrf": token, "operation": "install", "tag": "26.11.26", "current_password": "wrong"}
-            client.post("/spui/updates", data=data)
+            client.post("/sp/updates", data=data)
             check.assert_called_once()
-            client.post("/spui/updates", data={**data, "tag": "26.11.25", "current_password": "correct"})
+            client.post("/sp/updates", data={**data, "tag": "26.11.25", "current_password": "correct"})
             queue.assert_not_called()
-            client.post("/spui/updates", data={**data, "current_password": "correct"})
+            client.post("/sp/updates", data={**data, "current_password": "correct"})
             queue.assert_called_once_with("26.11.26")

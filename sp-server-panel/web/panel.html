@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SP Server Panel</title>
+<link rel="stylesheet" href="/web/panel.css">
+<script src="/web/panel.js" defer></script>
+</head>
+<body>
+{{if eq .View "portal-login"}}
+<main class="login"><h1>VPN client</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/client/login">
+<label>VPN login<input name="login" autocomplete="username" required></label>
+<label>VPN password<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="primary">Sign in</button>
+</form></main>
+{{else if eq .View "portal"}}
+<main class="login">
+<h1>{{.Portal.Name}}</h1>
+<p>{{.Portal.Status}}</p>
+<dl>
+<dt>Expires</dt><dd>{{if .Portal.Expiry.IsZero}}No expiry{{else}}{{.Portal.Expiry.Format "2006-01-02 15:04 MST"}}{{end}}</dd>
+<dt>Traffic quota</dt><dd>{{if .Portal.Quota}}{{.Portal.Quota}} bytes{{else}}Unlimited{{end}}</dd>
+{{if .Portal.Usage}}
+<dt>Traffic used</dt><dd>{{.Portal.Usage.Inbound}} bytes received · {{.Portal.Usage.Outbound}} bytes sent</dd>
+{{if .Portal.Usage.Sessions}}<dt>Active sessions</dt><dd>{{.Portal.Usage.Sessions}}</dd>{{end}}
+<dt>Transfer speed</dt><dd>{{with .Portal.Usage.Rate}}{{printf "%.1f" .Inbound}} B/s received · {{printf "%.1f" .Outbound}} B/s sent{{else}}Unavailable{{end}}</dd>
+{{else}}<dt>Traffic used</dt><dd>Unavailable</dd>{{end}}
+{{if .Portal.Remaining}}<dt>Traffic remaining</dt><dd>{{.Portal.Remaining}} bytes</dd>{{end}}
+</dl>
+{{if .Portal.Access}}<form method="post" action="/client/link" data-copy>
+<input type="hidden" name="csrf" value="{{.CSRF}}"><button class="primary">Copy link</button>
+</form><p id="status" role="status"></p>{{end}}
+<form method="post" action="/client/logout">
+<input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button>
+</form>
+</main>
+{{else if eq .View "login"}}
+<main class="login"><h1>SP Server Panel</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<form method="post" action="/login">
+<label>Username<input name="login" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+{{if .TOTPEnabled}}<label>Authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>{{end}}
+<button class="primary">Sign in</button>
+</form>
+<p><a href="/client/login">VPN client sign-in</a></p>
+</main>
+{{else}}
+<aside><strong>SP</strong>
+<nav>
+<a href="/" {{if or (eq .View "overview") (eq .View "backups")}}aria-current="page"{{end}}>Overview</a>
+<a href="/inbounds" {{if eq .View "inbounds"}}aria-current="page"{{end}}>Inbounds</a>
+<a href="/outbounds" {{if eq .View "outbounds"}}aria-current="page"{{end}}>Outbounds</a>
+<a href="/settings" {{if or (eq .View "settings") (eq .View "audit")}}aria-current="page"{{end}}>Settings</a>
+</nav>
+<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form>
+</aside>
+<main>
+{{if eq .View "overview"}}
+<h1>Overview</h1>
+<section>
+<h2>Server</h2>
+<dl>
+<dt>CPU</dt><dd>{{with .Host.CPU}}{{printf "%.1f" .}}%{{else}}Unavailable{{end}}</dd>
+<dt>RAM</dt><dd>{{with .Host.RAMUsed}}{{printf "%.0f" (mib .)}} / {{printf "%.0f" (mib $.Host.RAMTotal)}} MiB{{else}}Unavailable{{end}}</dd>
+<dt>Free space on state volume</dt><dd>{{with .Host.DiskAvailable}}{{printf "%.0f" (mib .)}} / {{printf "%.0f" (mib $.Host.DiskTotal)}} MiB{{else}}Unavailable{{end}}</dd>
+<dt>Server uptime</dt><dd>{{with .Host.Uptime}}{{.}} s{{else}}Unavailable{{end}}</dd>
+<dt>Server interface traffic</dt><dd>{{with .Host.Network}}{{printf "%.0f" .Inbound}} B/s received · {{printf "%.0f" .Outbound}} B/s sent{{else}}Unavailable{{end}}</dd>
+</dl>
+{{if .HostHistory}}
+<details><summary>Recent host samples</summary>
+<ul>{{range .HostHistory}}<li>{{.At.Format "15:04 MST"}} · CPU {{with .CPU}}{{printf "%.1f" .}}%{{else}}unavailable{{end}} · Network {{with .Network}}{{printf "%.0f" .Inbound}} B/s received · {{printf "%.0f" .Outbound}} B/s sent{{else}}unavailable{{end}}</li>{{end}}</ul>
+</details>
+{{end}}
+</section>
+<section><h2>Inbounds</h2><p>{{len .Rows}} configured</p>
+{{range .Rows}}<p><a href="/inbounds#{{.ID}}">{{.Name}}</a> · {{if .Running}}Running{{else}}Stopped{{end}}</p>{{end}}
+<a href="/inbounds">Manage Inbounds</a>
+</section>
+<p><a href="/backups">Backups</a></p>
+<p><a href="/diagnostics">Diagnostics</a></p>
+{{else if eq .View "diagnostics"}}
+<h1>Diagnostics</h1>
+<p><a href="/">Back to Overview</a></p>
+<ul>{{range .Diagnostics}}
+<li><strong>{{.Name}}</strong> <code>{{.Address}}</code> · {{.Process}} · TLS: {{.TLS}}
+{{if not .Expires.IsZero}} · Certificate expires {{.Expires.Format "2006-01-02"}}{{if .Expiring}} · Check certificate validity{{end}}{{end}}</li>
+{{else}}<li>No Inbounds configured.</li>{{end}}</ul>
+{{else if eq .View "backups"}}
+<h1>Backups</h1>
+<p><a href="/">Back to Overview</a></p>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
+<p>Backup files contain credentials and private keys. Store them privately.</p>
+<form method="post" action="/backups">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button>Create backup</button>
+</form>
+<form method="post" action="/backups/import" enctype="multipart/form-data" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Archive to import<input type="file" name="archive" accept=".backup" required></label>
+<button>Import backup</button>
+</form>
+<form method="post" action="/backups/schedule" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Automatic backups<select name="hours">
+<option value="0" {{if eq .BackupHours 0}}selected{{end}}>Off</option>
+<option value="24" {{if eq .BackupHours 24}}selected{{end}}>Daily</option>
+<option value="168" {{if eq .BackupHours 168}}selected{{end}}>Weekly</option>
+</select></label>
+<button>Save schedule</button>
+</form>
+{{if not .NextBackup.IsZero}}<p>Next backup <time datetime="{{.NextBackup.Format "2006-01-02T15:04:05Z07:00"}}">{{.NextBackup.Format "2006-01-02 15:04 MST"}}</time></p>{{end}}
+<ul>
+{{range .Backups}}
+<li><code>{{.Name}}</code> <span>{{.Bytes}} bytes</span>
+<a href="/backups/download?name={{.Name}}">Download</a>
+<form method="post" action="/backups/verify">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+<button>Verify</button>
+</form>
+<form method="post" action="/backups/restore" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+<label><input type="checkbox" name="confirm" value="yes" required> Restore settings, credentials and VPN state from this archive</label>
+<button>Restore</button>
+</form>
+<form method="post" action="/backups/delete" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="name" value="{{.Name}}">
+<label><input type="checkbox" name="confirm" value="yes" required> Confirm deletion</label>
+<button>Delete</button>
+</form>
+</li>
+{{else}}<li>No saved backups.</li>{{end}}
+</ul>
+{{else if eq .View "outbounds"}}
+<h1>Outbounds</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+{{if .Message}}<p role="status">{{.Message}}</p>{{end}}
+<section><h2>Direct</h2><p>Send traffic directly from this server.</p></section>
+<section><h2>Block</h2><p>Reject outbound connections from the selected Inbound.</p></section>
+<section><h2>SOCKS5</h2>
+<form method="post" action="/outbounds" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Name<input name="name" maxlength="80" required></label>
+<label>SOCKS5 address<input name="address" placeholder="192.0.2.1:1080" required dir="ltr"></label>
+<button>Add outbound</button>
+</form>
+<ul>{{range .Outbounds}}
+<li>{{.Name}} <code>{{.Address}}</code>{{if .Disabled}} · Disabled{{end}}
+<details><summary>Edit outbound</summary>
+<form method="post" action="/outbounds/edit" class="fields" data-confirm="Apply these settings? Inbounds using this outbound may restart.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label>Outbound name<input name="name" maxlength="80" required value="{{.Name}}"></label>
+<label>SOCKS5 address<input name="address" required dir="ltr" value="{{.Address}}"></label>
+<label><input type="checkbox" name="disabled" value="yes" {{if .Disabled}}checked{{end}}> Disable this outbound</label>
+<button>Save outbound</button>
+</form></details>
+<form method="post" action="/outbounds/check" class="fields" data-confirm>
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<button name="mode" value="socks">Test SOCKS5</button>
+<button name="mode" value="public-ip" data-confirm="Send a test request through this proxy to ipify?">Check public IP</button>
+</form>
+<form method="post" action="/outbounds/delete" data-confirm="Delete this outbound?">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>Delete</button>
+</form></li>
+{{else}}<li>No SOCKS5 outbounds configured.</li>{{end}}</ul>
+</section>
+{{else if eq .View "settings"}}
+<h1>Settings</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<p><a href="/settings/audit">Administrative audit</a></p>
+<p><a href="/settings/totp">Two-factor authentication</a></p>
+<p><a href="/settings/allowlist">IP allowlist</a></p>
+<section>
+<h2>Administrator password</h2>
+<form method="post" action="/settings/password" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+<label>New password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="1024" required></label>
+<label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" minlength="12" maxlength="1024" required></label>
+<button>Change password and sign out all sessions</button>
+</form>
+</section>
+<section>
+<h2>Appearance</h2>
+<label class="control">Theme
+<select id="theme">
+<option value="dark">Dark</option><option value="graphite">Graphite</option><option value="light">Light</option>
+<option value="midnight">Midnight</option><option value="moss">Moss</option>
+</select>
+</label>
+</section>
+<section>
+<h2>API tokens</h2>
+{{if .IssuedToken}}
+<label>Copy this token now. It is shown only once.
+<input id="issued-token" value="{{.IssuedToken}}" readonly spellcheck="false" autocomplete="off">
+</label>
+{{end}}
+<form method="post" action="/settings/tokens" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Token name<input name="name" maxlength="80" required></label>
+<label><input type="checkbox" name="write_clients" value="yes"> Allow creating and editing clients, exporting links and resetting traffic totals</label>
+<button>Create token</button>
+</form>
+{{range .Tokens}}
+<form method="post" action="/settings/tokens/revoke" class="fields" data-confirm="Revoke this API token? Applications using it will lose access.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<span>{{.Name}} · {{if .WriteClients}}Client management{{else}}Read only{{end}}</span> <button>Revoke</button>
+</form>
+{{end}}
+</section>
+{{else if eq .View "allowlist"}}
+<h1>IP allowlist</h1>
+<p><a href="/settings">Back to settings</a></p>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<p>The list applies to the browser and API. It uses the address directly connected to SP.</p>
+<form method="post" action="/settings/allowlist" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>IP addresses or CIDR networks, one per line<textarea name="networks" rows="6" dir="ltr">{{.Allowlist}}</textarea></label>
+<button>Save allowlist</button>
+</form>
+{{else if eq .View "totp"}}
+<h1>Two-factor authentication</h1>
+<p><a href="/settings">Back to settings</a></p>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+{{if .TOTPSetup}}<label>Authenticator setup key<input readonly value="{{.TOTPSetup}}" spellcheck="false" autocomplete="off"></label>
+<p>Add the key to a time-based authenticator. Use the next code to sign in after activation.</p>{{end}}
+<form method="post" action="{{if .TOTPEnabled}}/settings/totp/disable{{else if .TOTPSetup}}/settings/totp/enable{{else}}/settings/totp/start{{end}}" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Current password<input name="password" type="password" autocomplete="current-password" required></label>
+{{if or .TOTPEnabled .TOTPSetup}}<label>Authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>{{end}}
+<button>{{if .TOTPEnabled}}Disable two-factor authentication{{else if .TOTPSetup}}Enable two-factor authentication{{else}}Generate setup key{{end}}</button>
+</form>
+{{else if eq .View "audit"}}
+<h1>Administrative audit</h1>
+<p><a href="/settings">Back to settings</a></p>
+<ul>
+{{range .Audit}}
+<li><time datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{.At.Format "2006-01-02 15:04:05 MST"}}</time> <span>{{.Action}}</span> {{if .Resource}}<code>{{.Resource}}</code>{{end}}</li>
+{{else}}<li>No audit events.</li>{{end}}
+</ul>
+{{else}}
+<h1>Inbounds</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+<p id="status" role="status"></p>
+<details>
+<summary>Add Inbound</summary>
+<form method="post" action="/inbounds" class="fields">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<label>Name<input name="name" maxlength="80" required></label>
+<label>Listen IP<input name="bind" value="0.0.0.0" required></label>
+<label>Public address<input name="host" placeholder="vpn.example.com" required></label>
+<label>Port<input name="port" type="number" min="1024" max="65535" value="8443" required></label>
+<button class="primary">Create Inbound</button>
+</form>
+</details>
+{{range .Rows}}{{$row := .}}
+<details id="{{.ID}}">
+<summary>{{.Name}} <span class="muted" dir="ltr">{{.Host}} · {{.Port}} · {{len .Clients}} {{if eq (len .Clients) 1}}client{{else}}clients{{end}} · {{if .Running}}Running{{else if not .Enabled}}Disabled{{else if not .Clients}}Awaiting first client{{else}}Stopped{{end}}</span></summary>
+<details>
+<summary>Edit Inbound</summary>
+<form method="post" action="/inbounds/edit" class="fields" data-confirm="Apply these Inbound settings? Current connections on this Inbound may disconnect.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label>Inbound name<input name="name" maxlength="80" required value="{{.Name}}"></label>
+<label>Listen IP<input name="bind" required value="{{.Bind}}"></label>
+<label>Public address<input name="host" required value="{{.Host}}"></label>
+<label>Port<input name="port" type="number" min="1024" max="65535" required value="{{.Port}}"></label>
+{{$route := .OutboundID}}<label>Outbound<select name="outbound">
+<option value="">Direct</option><option value="builtin-block" {{if eq $route "builtin-block"}}selected{{end}}>Block</option>{{range $.Outbounds}}<option value="{{.ID}}" {{if eq $route .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+</select></label>
+<button>Save Inbound</button>
+</form>
+</details>
+<details>
+<summary>Delete Inbound</summary>
+<form method="post" action="/inbounds/delete" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label><input type="checkbox" name="confirm" value="yes" required> Delete this Inbound, its clients and traffic totals</label>
+<button>Delete permanently</button>
+</form>
+</details>
+<form method="post" action="/inbounds/status">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<button>{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
+</form>
+{{if .Clients}}<button type="button" data-metrics="{{.ID}}">Refresh statistics</button>{{end}}
+{{if .Clients}}<label>Filter clients <input type="search" data-client-filter placeholder="Name or tag"></label>
+<p data-filter-empty hidden>No matching clients.</p>
+<form id="bulk-{{.ID}}" method="post" action="/clients/bulk-status" data-confirm="Apply the change to the selected clients? This Inbound may restart.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<button name="action" value="enable">Enable selected</button>
+<button name="action" value="disable">Disable selected</button>
+<button name="action" value="delete" data-confirm="Permanently delete the selected clients? Their links will stop working. This Inbound may restart.">Delete selected</button>
+<details>
+<summary>Edit selected clients</summary>
+<div class="fields">
+<label>Expiry in UTC (empty for none)<input type="datetime-local" name="bulk_expiry"></label>
+<button name="action" value="expiry">Set expiry</button>
+</div>
+<div class="fields">
+<label>Byte quota (0 for unlimited)<input type="number" name="bulk_quota" min="0" max="9007199254740991"></label>
+<button name="action" value="quota">Set byte quota</button>
+</div>
+<div class="fields">
+<label>HTTP/2 limit (0 for unlimited)<input type="number" name="bulk_http2" min="0" max="4294967295"></label>
+<button name="action" value="max-http2">Set connection limit</button>
+</div>
+<div class="fields">
+<label>Replacement tags, separated by commas<input name="bulk_tags" maxlength="500"></label>
+<button name="action" value="tags" data-confirm="Replace all tags on the selected clients? An empty list removes their tags.">Replace tags</button>
+</div>
+<button name="action" value="reset-usage" data-confirm="Reset traffic totals for the selected clients? This can restore access blocked by quota.">Reset selected traffic totals</button>
+</details>
+</form>{{end}}
+<ul>
+{{range .Clients}}
+<li data-client="{{.Login}}" data-filter-text="{{.Name}}{{range .Tags}} {{.}}{{end}}"><input type="checkbox" form="bulk-{{$row.ID}}" name="selected" value="{{.Login}}" aria-label="Select {{.Name}}">{{.Name}} <span class="muted">{{if not .Enabled}}Disabled{{else if and (not .ExpiresAt.IsZero) (not (.ExpiresAt.After $.Now))}}Expired{{else if index $.QuotaReached .Login}}Quota reached{{else}}Enabled{{end}}</span>
+{{range .Tags}}<span class="muted client-tag">{{.}}</span>{{end}}
+<span class="muted client-metrics" aria-live="polite"></span>
+<form method="post" action="/clients/status">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<button>{{if .Enabled}}Disable{{else}}Enable{{end}}</button>
+</form>
+{{if and .Enabled $row.Running (not (index $.QuotaReached .Login)) (or .ExpiresAt.IsZero (.ExpiresAt.After $.Now))}}
+<form method="post" action="/clients/link" data-copy>
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<button>Copy link</button>
+</form>
+{{end}}
+<details>
+<summary>Client settings</summary>
+<form method="post" action="/clients/rename" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<label>Display name<input name="name" maxlength="80" required value="{{.Name}}"></label>
+<label>Tags, separated by commas<input name="tags" maxlength="500" value="{{range $index,$tag := .Tags}}{{if $index}}, {{end}}{{$tag}}{{end}}"></label>
+<button>Save client details</button>
+</form>
+<form method="post" action="/clients/rotate" data-confirm="Rotate this password? The old link and current connections on this Inbound will stop working.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<button>Rotate password</button>
+</form>
+{{if gt (len $.Rows) 1}}
+<form method="post" action="/clients/copy" class="fields" data-confirm="Copy this client? Current connections on the destination Inbound may disconnect.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<label>Destination Inbound<select name="destination" required>
+<option value="">Select Inbound</option>
+{{range $.Rows}}{{if ne .ID $row.ID}}<option value="{{.ID}}">{{.Name}} · {{.Port}}</option>{{end}}{{end}}
+</select></label>
+<button>Copy client</button>
+<button formaction="/clients/move" data-confirm="Move this client and revoke the old link? Current connections on both Inbounds may disconnect.">Move client</button>
+</form>
+{{end}}
+<form method="post" action="/clients/expiry" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<label>Expires at (UTC)<input name="expiry" type="datetime-local" step="1" value="{{if not .ExpiresAt.IsZero}}{{.ExpiresAt.Format "2006-01-02T15:04:05"}}{{end}}"></label>
+<button>Save expiry</button>
+</form>
+<form method="post" action="/clients/quota" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<label>Traffic limit in bytes (0 for unlimited)<input type="number" name="quota" min="0" max="9007199254740991" required value="{{.QuotaBytes}}"></label>
+<button>Save quota</button>
+</form>
+<form method="post" action="/clients/max-http2" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<label>HTTP/2 connections (0 for unlimited)<input type="number" name="max_http2" min="0" max="4294967295" required value="{{.MaxHTTP2}}"></label>
+<button>Save connection limit</button>
+</form>
+<form method="post" action="/clients/reset-usage">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="client" value="{{.Login}}">
+<button>Reset traffic totals</button>
+</form>
+<form method="post" action="/clients/bulk-status" data-confirm="Permanently delete this client? Its link will stop working. This Inbound may restart.">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{$row.ID}}"><input type="hidden" name="selected" value="{{.Login}}">
+<button name="action" value="delete">Delete client</button>
+</form>
+</details>
+</li>
+{{end}}
+</ul>
+<form method="post" action="/clients" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label>Client name<input name="name" maxlength="80" required></label><button class="primary">Add client</button>
+</form>
+<details>
+<summary>Add multiple clients</summary>
+<form method="post" action="/clients/bulk-create" class="fields">
+<input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+<label>Client names, one per line<textarea name="names" rows="3" maxlength="4096" required></textarea></label>
+<button>Add clients</button>
+</form>
+</details>
+</details>
+{{else}}
+<p class="muted">No Inbounds configured.</p>
+{{end}}
+{{end}}
+</main>
+{{end}}
+</body>
+</html>

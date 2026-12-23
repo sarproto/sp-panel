@@ -1,9 +1,0 @@
-# Managed by spui
-[Unit]
-Description=Install an official spui release
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/spui --queued-update
-TimeoutStartSec=20min
-UMask=0077

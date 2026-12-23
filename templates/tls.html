@@ -20,9 +20,9 @@
 {% include "acme_fields.html" %}
 {% endmacro %}
 {% block content %}
-{{ heading('TLS & Certificates', 'Manage the certificates used by Spui Endpoint.') }}
+{{ heading('TLS & Certificates', 'Manage the certificates used by Sp Endpoint.') }}
 {% if not configured %}
-<p class="notice">Set up Spui under <a href="{{ url_for('endpoint') }}">Spui</a> before adding more TLS hosts.</p>
+<p class="notice">Set up Sp under <a href="{{ url_for('endpoint') }}">Sp</a> before adding more TLS hosts.</p>
 {% else %}
 {% set ns = namespace(row=0) %}
 <section class="section">

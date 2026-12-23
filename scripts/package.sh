@@ -18,11 +18,11 @@ python3 -m compileall -q "$stage"
 if command -v node >/dev/null; then
     for file in "$stage"/static/*.js; do node --check "$file"; done
 fi
-XZ_OPT=-9 tar -cJf dist/spui.tar.xz -C "$stage" VERSION install.sh requirements.txt LICENSE \
+XZ_OPT=-9 tar -cJf dist/sp.tar.xz -C "$stage" VERSION install.sh requirements.txt LICENSE \
     $(cd "$stage" && echo *.py) templates static systemd
 cp install.sh dist/bootstrap.sh
 bash install.sh --release-info >dist/release-info.json
 (
     cd dist
-    sha256sum --binary spui.tar.xz > spui.tar.xz.sha256
+    sha256sum --binary sp.tar.xz > sp.tar.xz.sha256
 )
