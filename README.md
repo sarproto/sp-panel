@@ -1,6 +1,6 @@
 # spui
 
-A web administration panel for a single Spui Endpoint. Manage clients, export `sar://` links, configure TLS hosts and server settings from the browser, and watch service health from the dashboard. Xray selects outbounds by domain or IP, and the official Spui Client connects to upstream endpoints in a cascade.
+A web administration panel for a single Spui Endpoint. Manage clients, export `tt://` links, configure TLS hosts and server settings from the browser, and watch service health from the dashboard. Xray selects outbounds by domain or IP, and the official Spui Client connects to upstream endpoints in a cascade.
 
 ## Installation
 
@@ -131,7 +131,7 @@ In each client card, set HTTP/1.1 and HTTP/2 or HTTP/3 connection limits. Blank 
 
 Use **Spui → Services & advanced** to configure protocol buffers and limits, native forwarding, ICMP, Prometheus metrics, or HTTPS subscriptions. Open **Connection filters** from the same tab to add, reorder, and preview native inbound rules. The advanced TOML editor and startup options are on the same page. spui saves a configuration backup before applying either form and restores the previous files if the Endpoint fails to restart. The dashboard restarts the endpoint or Xray on request and checks whether the node is ready.
 
-- **Clients.** Create, edit, enable, disable, or delete clients individually, and apply enable, disable, or delete to selected clients in one operation. Filter by status or search usernames, groups, devices, and notes. Export enabled clients as a `sar://` link, a locally generated QR code, or TOML. Rotating a password, disabling access, or deleting a client revokes its old access after the server restarts. An endpoint bound to loopback can run without clients for local development. The panel keeps disabled credentials and client profiles under `/var/lib/spui`, so include that directory in protected backups.
+- **Clients.** Create, edit, enable, disable, or delete clients individually, and apply enable, disable, or delete to selected clients in one operation. Filter by status or search usernames, groups, devices, and notes. Export enabled clients as a `tt://` link, a locally generated QR code, or TOML. Rotating a password, disabling access, or deleting a client revokes its old access after the server restarts. An endpoint bound to loopback can run without clients for local development. The panel keeps disabled credentials and client profiles under `/var/lib/spui`, so include that directory in protected backups.
 - **TLS & Certificates.** Add, edit, and remove TLS hosts for VPN traffic, health checks, speed tests, and reverse proxies. Select existing files readable by `spui` or upload a PEM certificate chain and private key. The panel checks the hostname, validity period, and key before applying changes, and displays expiry warnings and recent changes. For certificates renewed outside spui, reload the endpoint after updating the files.
 - **Configuration.** The editor opens `vpn.toml`, `hosts.toml`, the client credentials file, and the connection filter file. It supports the native HTTP/1.1, HTTP/2, QUIC, timeout, IPv6, ICMP, metrics, reverse proxy, subscription, and TLS filtering settings. Keep the credentials and filter files inside `/etc/spui`. Use **Startup options** to set the log level, log file, thread count, and Sentry DSN.
 - Applying server configuration restarts services and may interrupt connections. If startup fails, the panel restores the previous files and attempts to restart the service. Back up both `/etc/spui` and `/var/lib/spui`.
@@ -140,7 +140,7 @@ To switch to an existing credentials or filter file, change only its path in `vp
 
 The installer stops if it finds an unmanaged `spui.service`. To migrate an existing installation, back it up, move the configuration and certificates into `/etc/spui`, verify the paths and permissions for `spui`, then retire the old service before installing. Reinstalling preserves the endpoint configuration, admin account, routing settings, and uploaded geodata files.
 
-[Spui Endpoint settings](https://github.com/Spui/Spui/blob/v1.3.1/CONFIGURATION.md) | [Client exports](https://github.com/Spui/Spui/blob/v1.3.1/README.md)
+[Spui Endpoint settings](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md) | [Client exports](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/README.md)
 
 ## Routing and cascades
 
@@ -159,7 +159,7 @@ Upload additional Xray `.dat` databases under **Geodata files**. An optional SHA
 
 Xray receives the destination address, port, and hostname when available. Rules apply to all clients through the shared SOCKS5 inbound. Use IP rules for connections without an available hostname. UDP support depends on the outbound. HTTP proxies handle TCP.
 
-[Xray routing rules and geodata](https://xtls.github.io/en/config/routing.html) | [Xray outbounds](https://xtls.github.io/en/config/outbound.html) | [Spui Client SOCKS5 mode](https://github.com/Spui/SpuiClient/blob/v1.3.0/spui/README.md)
+[Xray routing rules and geodata](https://xtls.github.io/en/config/routing.html) | [Xray outbounds](https://xtls.github.io/en/config/outbound.html) | [Spui Client SOCKS5 mode](https://github.com/TrustTunnel/TrustTunnelClient/blob/v1.3.0/spui/README.md)
 
 ## Design references
 
@@ -168,4 +168,4 @@ Xray receives the destination address, port, and hostname when available. Rules 
 | [agentsys-client](https://github.com/smoothie-ws/agentsys-client) | The interface style: borderless controls, derived tones, rounded highlights, dark and light themes. |
 | [wg-easy](https://github.com/wg-easy/wg-easy) | The client list is the landing page, and exports are available from each client's actions. |
 | [3x-ui](https://github.com/MHSanaei/3x-ui/blob/main/docs/content/docs/en/operations/outbounds-routing.mdx) | Named outbounds, ordered rules, geodata, and advanced editing. |
-| [Spui Endpoint CLI](https://github.com/Spui/Spui/blob/v1.3.1/CONFIGURATION.md) | spui preserves the native TOML files and delegates exports to the endpoint. The endpoint sends traffic through one SOCKS5 outbound to a separate router. |
+| [Spui Endpoint CLI](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md) | spui preserves the native TOML files and delegates exports to the endpoint. The endpoint sends traffic through one SOCKS5 outbound to a separate router. |

@@ -141,7 +141,7 @@ func TestAdminWorkflow(t *testing.T) {
 		t.Fatal("expected escaped client tags in the filter")
 	}
 	response = request("POST", "/clients/link", values)
-	if response.Code != 200 || !strings.HasPrefix(response.Body.String(), "sar://?") {
+	if response.Code != 200 || !strings.HasPrefix(response.Body.String(), "tt://?") {
 		t.Fatalf("native export returned %d", response.Code)
 	}
 	var trafficCheck func(bool)
@@ -609,7 +609,7 @@ func TestAdminWorkflow(t *testing.T) {
 		}
 		exported := api("GET", collection+"/"+record.Login+"/link", "")
 		var link map[string]string
-		if exported.Code != 200 || json.Unmarshal(exported.Body.Bytes(), &link) != nil || !strings.HasPrefix(link["link"], "sar://?") {
+		if exported.Code != 200 || json.Unmarshal(exported.Body.Bytes(), &link) != nil || !strings.HasPrefix(link["link"], "tt://?") {
 			t.Fatal("API failed to export native client link")
 		}
 		endpoint := p.endpoints[first]

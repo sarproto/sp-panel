@@ -1,6 +1,6 @@
 # SPUI Server Panel
 
-Independent Go implementation of the Spui server panel. Development builds expose administrative HTTP on loopback. The verified workflow creates Inbounds and clients from the web interface, starts and checks native endpoints, and exports native `sar://` links.
+Independent Go implementation of the Spui server panel. Development builds expose administrative HTTP on loopback. The verified workflow creates Inbounds and clients from the web interface, starts and checks native endpoints, and exports native `tt://` links.
 
 ## Development
 
@@ -103,8 +103,8 @@ Use **Move client** to preserve the credential, settings and accumulated traffic
 | [agentsys-client](https://github.com/smoothie-ws/agentsys-client/tree/727fed9d5456aa659d9724a72f5f54454017da90) | `727fed9d5456aa659d9724a72f5f54454017da90` | Base, app and mobile styles, navigation and theme controls. The editor keeps geometry and interactions separate from domain data. SPUI currently implements the theme presets and a compact list. |
 | [3x-ui](https://github.com/MHSanaei/3x-ui/tree/d0dc4550c2330f53a4b6804756578bdb366d465f) | `d0dc4550c2330f53a4b6804756578bdb366d465f` | Inbound list, associated client operations and shell administration. |
 | [Plasticity](https://www.plasticity.xyz/) | Public site | Secondary reference for compact layouts and restrained controls. |
-| [Endpoint](https://github.com/Spui/Spui/tree/v1.3.1) | v1.3.1, `113cdc89559b9d2698e1477b3d0af89e95c0b7cf` | One listen address per native config. Named HTTP and QUIC tables. Local metrics support per-user counters and sessions. Export prints the deep link followed by QR instructions. |
-| [Client](https://github.com/Spui/SpuiClient/tree/v1.3.0) | v1.3.0, `232f151ea9864849a422666f1ce73ddc1bb4de3a` | Wizard imports native links; runtime supports a local SOCKS listener. |
+| [Endpoint](https://github.com/TrustTunnel/TrustTunnel/tree/v1.3.1) | v1.3.1, `113cdc89559b9d2698e1477b3d0af89e95c0b7cf` | One listen address per native config. Named HTTP and QUIC tables. Local metrics support per-user counters and sessions. Export prints the deep link followed by QR instructions. |
+| [Client](https://github.com/TrustTunnel/TrustTunnelClient/tree/v1.3.0) | v1.3.0, `232f151ea9864849a422666f1ce73ddc1bb4de3a` | Wizard imports native links; runtime supports a local SOCKS listener. |
 | [Xray](https://github.com/XTLS/Xray-core/tree/v26.11.9), [routing docs](https://github.com/XTLS/Xray-docs-next/blob/7152a484fc098ce8a7c1071948cdda64384184e4/docs/en/config/routing.md) | v26.11.9, `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`; docs `7152a484fc098ce8a7c1071948cdda64384184e4` | Ordered routing stops at the first match. The implicit fallback is the first outbound. Xray's user match relies on an inbound identity, so forwarding everything through one shared SOCKS connection cannot be assumed to preserve the Spui login. |
 
 ## Capability matrix
@@ -124,7 +124,7 @@ See the [administrative API reference](API.md) for token management, reading Inb
 | Maintenance | Installer, backup, recovery, updates and certificate tooling | Local archive installer with a systemd test in CI pending execution, offline and online backup management, archives for two architectures, generated Inbound trust bundle and support for an existing panel TLS certificate. Hosted bootstrap, automated TLS and update/rollback pending. |
 | Interface | Legacy navigation and operational screens | Overview, nested Inbounds, appearance presets and a separate authenticated client portal. Outbounds, full visual system, localization, RTL and notifications pending. |
 
-The pinned [Endpoint SOCKS forwarder](https://github.com/Spui/Spui/blob/v1.3.1/lib/src/socks5_forwarder.rs) can pass the Proxy Basic credential as standard SOCKS5 authentication. The pinned [Xray SOCKS implementation](https://github.com/XTLS/Xray-core/blob/v26.11.9/proxy/socks/protocol.go) maps an authenticated username to the routing identity. This is a candidate for per-client rules using an authenticated listener per Inbound. Before enabling it, verify identity for both TCP and UDP. The Endpoint's SOCKS forwarder checks literal IP destinations and passes DNS hostnames onward. Enforce private-address policy at the resolving outbound as part of this work.
+The pinned [Endpoint SOCKS forwarder](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/socks5_forwarder.rs) can pass the Proxy Basic credential as standard SOCKS5 authentication. The pinned [Xray SOCKS implementation](https://github.com/XTLS/Xray-core/blob/v26.11.9/proxy/socks/protocol.go) maps an authenticated username to the routing identity. This is a candidate for per-client rules using an authenticated listener per Inbound. Before enabling it, verify identity for both TCP and UDP. The Endpoint's SOCKS forwarder checks literal IP destinations and passes DNS hostnames onward. Enforce private-address policy at the resolving outbound as part of this work.
 
 ## Test evidence
 

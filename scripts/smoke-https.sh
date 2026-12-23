@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service >/dev/null 2>&1; then
+if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service spui-endpoint.service >/dev/null 2>&1; then
     echo "Run this HTTPS test on a fresh VM or CI runner." >&2
     exit 1
 fi

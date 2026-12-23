@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service >/dev/null 2>&1; then
+if [[ -e /opt/spui || -e /etc/spui/vpn.toml ]] || systemctl cat spui.service spui-endpoint.service >/dev/null 2>&1; then
     echo "Run the installation smoke test on a fresh VM or CI runner." >&2
     exit 1
 fi
@@ -27,7 +27,7 @@ smoke() {
 snapshot() {
     sudo sha256sum /var/lib/spui/panel.json /var/lib/spui/routing.json \
         /var/lib/spui/geo/geosite.dat /etc/spui/{vpn,hosts,credentials}.toml \
-        /etc/systemd/system/spui.service
+        /etc/systemd/system/spui.service /etc/systemd/system/spui-endpoint.service
 }
 install_panel
 grep -Fq 'No domain given: installing the panel on port 8080 over HTTP.' "$work/install.log"
@@ -42,7 +42,7 @@ smoke
 for config in vpn hosts credentials; do
     sudo test ! -e "/etc/spui/$config.toml"
 done
-if systemctl is-active --quiet spui.service; then
+if systemctl is-active --quiet spui-endpoint.service; then
     echo "Spui started before web setup." >&2
     exit 1
 fi
@@ -116,7 +116,7 @@ with ThreadPoolExecutor(max_workers=8) as pool:
     results = list(pool.map(concurrent_read, [("/", "Dashboard"), ("/clients", "smoke"),
                                              ("/routing", "Routing")] * 20))
 assert all(results), "The panel failed concurrent authenticated reads"
-assert "sar://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
+assert "tt://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
 exported = submit("/export", page, username="smoke", address="127.0.0.1:17443", format="toml")
 config_text = html.unescape(re.search(r'<textarea id="export-value"[^>]*>(.*?)</textarea>', exported, re.S)[1])
 endpoint = tomllib.loads(config_text)
@@ -175,7 +175,7 @@ assert "Backup restored." in page
 assert subprocess.check_output(["sudo", "-u", "spui", "cat", cert]) == b"archived certificate\n"
 subprocess.run(["sudo", "-u", "spui", "test", "-L", cert], check=True)
 assert new_password not in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="toml")
-assert "sar://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
+assert "tt://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
 endpoint = get("/endpoint")
 fields = {"bind": "127.0.0.1", "port": "17443", "http1": "on", "http2": "on", "ipv6_available": "on",
           "allow_private_network_connections": "on",
@@ -346,7 +346,7 @@ fi
 sudo -u spui sed -i -E 's/("next": )"[^"]+"/\1"2000-01-01T00:00:00+00:00"/' /var/lib/spui/backup-schedule.json
 sudo systemctl start spui-backups.service
 sudo grep -Fq -- '-auto.zip' /var/lib/spui/backup-schedule.json
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 printf '20.01.01\n' | sudo -u spui tee /var/lib/spui/update-request >/dev/null
 sudo -u spui sudo -n /usr/bin/systemctl start --no-block spui-update.service
 for _ in {1..20}; do
@@ -373,7 +373,7 @@ install_panel
 grep -Eq '^Configuration backup: spui-.+\.zip$' "$work/install.log"
 test "$(spui version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 snapshot | diff - "$work/before"
 
 # A live process serving a broken sign-in page must still trigger rollback.
@@ -387,5 +387,5 @@ fi
 grep -q 'Restoring previous installation' "$work/install.log"
 test "$(spui version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet spui.service
+sudo systemctl is-active --quiet spui-endpoint.service
 snapshot | diff - "$work/before"
