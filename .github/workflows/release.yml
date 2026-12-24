@@ -64,7 +64,9 @@ jobs:
           bash scripts/package.sh "$RELEASE_TAG"
           bash scripts/smoke-install.sh
           if [ -d sp-server-panel ]; then
-            bash sp-server-panel/scripts/build-release.sh "$PWD/dist/sp-server-panel"
+            (cd sp-server-panel && go vet ./... && go test -race ./...)
+            bash sp-server-panel/scripts/build-release.sh "$PWD/dist/sp-server-panel" "$RELEASE_TAG"
+            cp sp-server-panel/scripts/install.sh "$PWD/dist/sp-server-panel/sp-server-panel-install.sh"
           fi
       - name: Publish GitHub release
         env:
@@ -86,6 +88,7 @@ jobs:
               dist/sp-server-panel/sp-linux-amd64.tar.xz.sha256
               dist/sp-server-panel/sp-linux-arm64.tar.xz
               dist/sp-server-panel/sp-linux-arm64.tar.xz.sha256
+              dist/sp-server-panel/sp-server-panel-install.sh
             )
           fi
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" "${notes[@]}" "${assets[@]}"

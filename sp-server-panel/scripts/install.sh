@@ -43,8 +43,28 @@ fi
 
 if [[ -f $config/port && -f $unit && -f $program/sp && -f $state/state.json ]]; then
   port=$(cat "$config/port")
+  upgrade_work=$(mktemp -d)
+  trap 'rm -rf -- "$upgrade_work"' EXIT
+  chmod 0700 "$upgrade_work"
+  cp -- "$archive" "$upgrade_work/panel.tar.xz"
+  printf '%s  %s\n' "$expected" "$upgrade_work/panel.tar.xz" | sha256sum -c --status
+  tar -xJOf "$upgrade_work/panel.tar.xz" sp > "$upgrade_work/sp"
+  chmod 0755 "$upgrade_work/sp"
+  if ! cmp -s "$upgrade_work/sp" "$program/sp"; then
+    systemctl stop "$service.service"
+    install -m 0755 "$upgrade_work/sp" "$program/sp"
+  fi
   systemctl start "$service.service"
-  curl --fail --silent --noproxy '*' --max-time 2 "http://127.0.0.1:$port/login" >/dev/null
+  ready=0
+  for ((i=0; i<30; i++)); do
+    if curl --fail --silent --noproxy '*' --max-time 1 "http://127.0.0.1:$port/login" >/dev/null &&
+        systemctl is-active --quiet "$service.service"; then
+      ready=1
+      break
+    fi
+    sleep 0.2
+  done
+  (( ready )) || { echo 'The panel did not become ready.' >&2; exit 1; }
   printf 'SP is running on http://127.0.0.1:%s\n' "$port"
   exit
 fi

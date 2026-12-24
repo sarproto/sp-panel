@@ -2,6 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 output=${1:-dist}
+version=${2:-${SP_VERSION:-}}
+if [[ -z $version && -f ../VERSION ]]; then
+  version=$(tr -d '[:space:]' < ../VERSION)
+fi
+version=${version:-0.1.0-dev}
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
 work=$(mktemp -d)
@@ -10,7 +15,7 @@ cp LICENSE "$work/LICENSE"
 for arch in amd64 arm64; do
   name="sp-linux-$arch.tar.xz"
   GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build \
-    -trimpath -buildvcs=false -ldflags="-s -w" -o "$work/sp" .
+    -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$version" -o "$work/sp" .
   chmod 0755 "$work/sp"
   tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
     -cJf "$output/$name" -C "$work" LICENSE sp

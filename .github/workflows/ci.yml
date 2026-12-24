@@ -28,11 +28,16 @@ jobs:
           bash -n install.sh
           bash -n scripts/package.sh
           bash -n scripts/smoke-install.sh
+          bash -n scripts/smoke-https.sh
+          bash -n sp-server-panel/scripts/build-release.sh
+          bash -n sp-server-panel/scripts/install.sh
+          bash -n sp-server-panel/scripts/test-native.sh
           node --check static/panel.js
           node --check static/routing.js
           node --check static/xray-outbound.js
           node --check static/monitoring.js
           node --check static/logs.js
+          node --check sp-server-panel/web/panel.js
           git show --format= --check HEAD
   install:
     runs-on: ubuntu-24.04

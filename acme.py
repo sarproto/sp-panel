@@ -58,26 +58,38 @@ def renew():
     if not enabled() or not b.HOSTS.is_file():
         return
     fingerprints = {}
+    errors = []
     hosts = tomlkit.parse(b.read(b.HOSTS))
     for entries in hosts.values():
         if not isinstance(entries, list):
             continue
         for record in entries:
-            host = record.get("hostname", "") if isinstance(record, dict) else ""
-            if not isinstance(host, str) or not host or host in fingerprints:
+            raw_host = record.get("hostname", "") if isinstance(record, dict) else ""
+            if not isinstance(raw_host, str) or not raw_host:
+                continue
+            try:
+                host = tls.hostname(raw_host)
+            except ValueError:
+                continue
+            if host in fingerprints:
                 continue
             pair = live_pair(host)
             if any(record.get(key) != path for key, path in pair.items()):
                 continue
-            host = tls.hostname(host)
-            certbot("renew", "--cert-name", host, timeout=180)
-            fingerprints[host] = tls.existing_pair(*pair.values(), host)["fingerprint"]
-    if not fingerprints:
-        return
-    marker = b.STATE / "acme" / "loaded.json"
-    if fingerprints == json.loads(b.read(marker, "{}")):
-        return
-    if b.service_state(b.ENDPOINT_UNIT) == "active":
-        b.service("reload", b.ENDPOINT_UNIT)
-        b.write_json(marker, fingerprints)
-        print(f"Reloaded Sp with {len(fingerprints)} managed certificate(s).")
+            try:
+                certbot("renew", "--cert-name", host, timeout=180)
+                fingerprints[host] = tls.existing_pair(*pair.values(), host)["fingerprint"]
+            except Exception as err:
+                errors.append((host, err))
+    if fingerprints:
+        marker = b.STATE / "acme" / "loaded.json"
+        if fingerprints != json.loads(b.read(marker, "{}")):
+            if b.service_state(b.ENDPOINT_UNIT) == "active":
+                b.service("reload", b.ENDPOINT_UNIT)
+                b.write_json(marker, fingerprints)
+                print(f"Reloaded Sp with {len(fingerprints)} managed certificate(s).")
+    if len(errors) == 1:
+        raise errors[0][1]
+    if errors:
+        summary = "; ".join(f"{host}: {err}" for host, err in errors)
+        raise RuntimeError("ACME renewal failed for: " + summary)

@@ -83,10 +83,11 @@ public_ip() {
 }
 
 start_panel_https() {
-    local domain=$1 port=$2
+    local domain=$1 port=$2 panel_path=${3:-/sp}
     cat >/etc/caddy/Caddyfile <<EOF
 $domain {
     encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
     reverse_proxy 127.0.0.1:$port
 }
 
@@ -104,13 +105,13 @@ EOF
     systemctl restart caddy.service
     systemctl enable --now sp-acme.timer
     if ! curl -fsS --retry 12 --retry-all-errors --retry-delay 5 --max-time 5 \
-        --resolve "$domain:443:127.0.0.1" "https://$domain/sp/login" -o /dev/null; then
+        --resolve "$domain:443:127.0.0.1" "https://$domain${panel_path}/login" -o /dev/null; then
         echo "Panel is installed, but HTTPS verification failed. Check DNS, ports 80/443, and journalctl -u caddy." >&2
         return 1
     fi
     local status
     status=$(curl -fsS --max-time 5 --resolve "$domain:443:127.0.0.1" -o /dev/null \
-        -w '%{http_code}' "https://$domain/sp/")
+        -w '%{http_code}' "https://$domain${panel_path}/")
     if [[ $status != 302 ]]; then
         echo "HTTPS panel did not redirect the unauthenticated request to sign-in." >&2
         return 1
@@ -274,19 +275,25 @@ main() {
     fi
     if [[ ${1:-} == info || ( $# == 1 && ${1:-} == --info ) ]]; then
         if [[ ! -r $panel/VERSION ]]; then echo "sp is not installed." >&2; return 1; fi
+        local panel_path caddy_host scheme=http
         bind=$(sed -n 's/^SP_BIND=//p' /etc/default/sp 2>/dev/null | tail -n 1) || true
         port=$(sed -n 's/^SP_PORT=//p' /etc/default/sp 2>/dev/null | tail -n 1) || true
+        panel_path=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("path", "/sp"))' "$state/panel.json" 2>/dev/null || echo "/sp")
+        caddy_host=$(awk 'NR==1 && $2 == "{" && $1 !~ /^http:/ {print $1}' /etc/caddy/Caddyfile 2>/dev/null || true)
         bind=${bind:-0.0.0.0}
         port=${port:-8080}
         echo "sp $(cat "$panel/VERSION")"
-        if [[ $bind == 127.0.0.1 || $bind == ::1 ]]; then
-            echo "Panel: http://127.0.0.1:$port/sp/"
+        if [[ -n $caddy_host ]]; then
+            echo "Panel: https://${caddy_host}${panel_path}/"
+        elif [[ $bind == 127.0.0.1 || $bind == ::1 ]]; then
+            if [[ -f /etc/systemd/system/sp.service.d/10-https.conf ]]; then scheme=https; fi
+            echo "Panel: ${scheme}://127.0.0.1:$port${panel_path}/"
             echo "SSH tunnel: ssh -L $port:127.0.0.1:$port USER@SERVER"
         elif [[ $bind == 0.0.0.0 || $bind == :: ]]; then
-            echo "Panel: http://$(public_ip):$port/sp/"
+            echo "Panel: http://$(public_ip):$port${panel_path}/"
             echo "Open TCP $port in the cloud/host firewall if it is unreachable."
         else
-            echo "Panel: http://$bind:$port/sp/"
+            echo "Panel: http://$bind:$port${panel_path}/"
         fi
         if [[ -r /root/sp-signin.txt ]]; then
             echo "Credentials: sudo cat /root/sp-signin.txt"
@@ -319,7 +326,17 @@ main() {
             install -m 0755 -- "$recovery/opt/sp/sp_endpoint" "$endpoint"
         fi
         systemctl daemon-reload
-        if systemctl start sp.service && wait_service sp.service; then
+        local recovered_ok=1
+        if ! systemctl start sp.service || ! wait_service sp.service; then
+            recovered_ok=0
+        fi
+        if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]] && systemctl is-enabled --quiet sp-endpoint.service 2>/dev/null; then
+            systemctl start sp-endpoint.service && wait_service sp-endpoint.service || echo "Warning: sp-endpoint.service did not restart." >&2
+        fi
+        if systemctl is-enabled --quiet sp-router.service 2>/dev/null; then
+            systemctl start sp-router.service && wait_service sp-router.service || echo "Warning: sp-router.service did not restart." >&2
+        fi
+        if (( recovered_ok )); then
             echo "Recovered sp $(cat "$panel/VERSION" 2>/dev/null || true). Open it with: sudo sp info"
         else
             echo "Files restored, but the panel did not start. Check: journalctl -u sp.service" >&2
@@ -539,7 +556,9 @@ main() {
         fi
         ln -sfn "$panel/install.sh" "$launcher"
         if [[ -n $domain ]]; then
-            if ! start_panel_https "$domain" "$panel_port"; then
+            local current_path
+            current_path=$(runuser -u sp -- env SP_STATE="$state" "$panel/venv/bin/python" -c 'import json,os; print(json.load(open(os.environ["SP_STATE"]+"/panel.json")).get("path","/sp"))' 2>/dev/null || echo "/sp")
+            if ! start_panel_https "$domain" "$panel_port" "$current_path"; then
                 panel_state=failed
             fi
         fi
@@ -548,12 +567,15 @@ main() {
                 echo "Sp Endpoint failed to start. The panel is still running. Check journalctl -u sp-endpoint.service." >&2
             fi
         fi
-        {
-            echo "sp $target"
-            if [[ -n $panel_url ]]; then echo "Panel: $panel_url"; fi
-            if [[ $access == external ]]; then echo "Panel: /sp/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
-            if [[ -n $credentials ]]; then printf '%s\n' "$credentials"; else echo "Existing administrator password kept."; fi
-        } >/root/sp-signin.txt
+        (
+            umask 077
+            {
+                echo "sp $target"
+                if [[ -n $panel_url ]]; then echo "Panel: $panel_url"; fi
+                if [[ $access == external ]]; then echo "Panel: /sp/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
+                if [[ -n $credentials ]]; then printf '%s\n' "$credentials"; else echo "Existing administrator password kept."; fi
+            } >/root/sp-signin.txt
+        )
         chmod 600 /root/sp-signin.txt
         echo
         echo "============================================================"
@@ -571,8 +593,10 @@ main() {
         fi
         echo " Saved to:           /root/sp-signin.txt"
         if [[ $panel_state == failed ]]; then
-            echo " WARNING: the panel service did not start." >&2
+            echo " ERROR: the panel service did not start or HTTPS verification failed." >&2
             echo " Check: journalctl -u sp.service" >&2
+            echo "============================================================"
+            return 1
         fi
         if [[ $access == ip ]]; then
             echo " Not reachable? Open TCP $panel_port in the cloud/host firewall,"

@@ -105,5 +105,6 @@ func (p *panel) totpSettings(w http.ResponseWriter, r *http.Request, s session) 
 	p.totpPending = totpSetup{}
 	clear(p.sessions)
 	delete(p.attempts, "totp:"+s.csrf)
+	http.SetCookie(w, &http.Cookie{Name: "sp_session", Path: "/", MaxAge: -1, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

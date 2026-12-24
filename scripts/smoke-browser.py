@@ -13,6 +13,8 @@ base = "http://127.0.0.1:8080/sp"
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    console_errors = []
+    page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
     page.goto(base + "/login")
     page.get_by_label("Username").fill("admin")
     page.get_by_label("Password", exact=True).fill(password)
@@ -90,4 +92,5 @@ with sync_playwright() as playwright:
     expect(page.get_by_label("Outbound name").last).to_have_value("browser-proxy")
     expect(page.get_by_label("Domains, one per line").last).to_have_value(r"regexp:^browser\.example$")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Mobile page overflows horizontally"
+    assert not console_errors, f"Unexpected browser console errors: {console_errors}"
     browser.close()

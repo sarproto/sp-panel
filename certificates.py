@@ -73,7 +73,7 @@ def certificate_status(value):
         info = certificate.stat()
     except (ValueError, OSError):
         return None
-    key = (str(certificate), info.st_mtime_ns, info.st_ctime_ns, info.st_size)
+    key = (str(certificate), info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size)
     with _status_lock:
         if key in _status_cache:
             return _status_cache[key]

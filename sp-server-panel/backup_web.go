@@ -192,7 +192,28 @@ func (p *panel) runScheduledBackup(ctx context.Context, now time.Time) error {
 		return errors.Join(err, os.Remove(filepath.Join(p.stateRoot(), "backups", name)))
 	}
 	p.data = data
+	pruneScheduledBackups(filepath.Join(p.stateRoot(), "backups"), 7)
 	return nil
+}
+
+func pruneScheduledBackups(dir string, keep int) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	var names []string
+	for _, entry := range entries {
+		if backupName.MatchString(entry.Name()) && entry.Type().IsRegular() {
+			names = append(names, entry.Name())
+		}
+	}
+	slices.Sort(names)
+	if len(names) <= keep {
+		return
+	}
+	for _, old := range names[:len(names)-keep] {
+		_ = os.Remove(filepath.Join(dir, old))
+	}
 }
 
 func importBackup(dir string, input io.Reader) (string, error) {

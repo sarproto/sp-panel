@@ -1,6 +1,30 @@
-# sp
+<p align="center">
+  <img src="https://raw.githubusercontent.com/sarproto/.github/main/assets/banners/sp-panel.svg" alt="sp-panel Banner" width="100%" />
+</p>
 
-A web administration panel for a single Sp Endpoint. Manage clients, export `tt://` links, configure TLS hosts and server settings from the browser, and watch service health from the dashboard. Xray selects outbounds by domain or IP, and the official Sp Client connects to upstream endpoints in a cascade.
+<p align="center">
+  <a href="https://github.com/sarproto/sp-panel/actions/workflows/ci.yml"><img src="https://github.com/sarproto/sp-panel/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/sarproto/sp-panel/actions/workflows/server-panel.yml"><img src="https://github.com/sarproto/sp-panel/actions/workflows/server-panel.yml/badge.svg" alt="SP Server Panel" /></a>
+  <a href="https://github.com/sarproto/sp-panel/releases/latest"><img src="https://img.shields.io/github/v/release/sarproto/sp-panel?color=6C9CFF&label=release" alt="Latest Release" /></a>
+  <a href="https://sarproto.github.io/panel/"><img src="https://img.shields.io/badge/docs-sarproto.github.io-8B5CF6" alt="Documentation" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 License" /></a>
+</p>
+
+<p align="center">
+  <a href="https://sarproto.github.io/">Home</a> ·
+  <a href="https://sarproto.github.io/panel/">Panel Docs</a> ·
+  <a href="https://sarproto.github.io/panel/go-server-panel">Go Server Panel</a> ·
+  <a href="https://sarproto.github.io/panel/api-reference">REST API</a> ·
+  <a href="https://github.com/sarproto/sarproto">SARPROTO</a> ·
+  <a href="https://github.com/sarproto/sp-client-windows">Windows</a> ·
+  <a href="https://github.com/sarproto/sp-client-macos">macOS</a> ·
+  <a href="https://github.com/sarproto/sp-client-android">Android</a> ·
+  <a href="https://github.com/sarproto/sp-client-ios">iOS</a>
+</p>
+
+# sp-panel
+
+A self-hosted web administration panel for **SarProto / TrustTunnel** VPN endpoints, plus the standalone zero-dependency Go **`sp-server-panel`** multi-inbound panel inside [`sp-server-panel/`](sp-server-panel/README.md). Manage clients, export `tt://` / `sar://` links and QR codes, configure TLS hosts and server settings from the browser, route traffic through Xray and upstream cascades, and monitor service health.
 
 ## Installation
 

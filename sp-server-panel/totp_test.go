@@ -40,6 +40,10 @@ func TestAuthenticatorEnrollmentAndReplay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Avoid flaking across a 30-second TOTP step boundary during slow PBKDF2 hashing.
+	if rem := 30 - (time.Now().Unix() % 30); rem < 5 {
+		time.Sleep(time.Duration(rem+1) * time.Second)
+	}
 	step := time.Now().Unix() / 30
 	fields.Set("code", totpCode(key, step-1))
 	if post("/settings/totp/enable", "initial", fields).Code != 303 ||

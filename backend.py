@@ -107,7 +107,7 @@ def active_endpoint():
         time.sleep(2)
         if initial == set(command(args, timeout=3).splitlines()):
             return
-    raise RuntimeError("Sp exited during startup. Check journalctl -u sp.")
+    raise RuntimeError("Sp Endpoint exited during startup. Check journalctl -u sp-endpoint.service.")
 
 def managed_path(value, fallback):
     if not isinstance(value if value is not None else fallback, str):
@@ -160,6 +160,23 @@ def load_routing():
 def launch_options():
     return json.loads(read(LAUNCH, "{}"))
 
+def _validated_logfile(value):
+    log_dir = (STATE / "logs").resolve()
+    raw = value.strip()
+    if any(ch in raw for ch in ("\x00", "\n", "\r")):
+        raise ValueError("Invalid log file path.")
+    candidate = Path(raw)
+    resolved = candidate.resolve() if candidate.is_absolute() else (log_dir / candidate).resolve()
+    if not resolved.is_relative_to(log_dir) or resolved == log_dir:
+        raise ValueError("Log file must reside inside the panel logs directory (/var/lib/sp/logs).")
+    check = log_dir
+    for part in resolved.relative_to(log_dir).parts:
+        check = check / part
+        if check.is_symlink():
+            raise ValueError("Log file path cannot traverse symbolic links.")
+    log_dir.mkdir(parents=True, exist_ok=True)
+    return str(resolved)
+
 def endpoint_command(options):
     command_line = [ENDPOINT, str(VPN), str(HOSTS)]
     log_level = options.get("loglvl", "info")
@@ -170,9 +187,10 @@ def endpoint_command(options):
         if not re.fullmatch(r"[1-9][0-9]{0,3}", jobs):
             raise ValueError("Enter a thread count from 1 to 9999.")
         command_line.append(f"--jobs={jobs}")
-    for key in ("logfile", "sentry_dsn"):
-        if value := options.get(key):
-            command_line.append(f"--{key}={value}")
+    if logfile := options.get("logfile"):
+        command_line.append(f"--logfile={_validated_logfile(logfile)}")
+    if sentry_dsn := options.get("sentry_dsn"):
+        command_line.append(f"--sentry_dsn={sentry_dsn}")
     return command_line
 
 def validate_xray(config):
@@ -334,7 +352,7 @@ def export_client(name, form):
         args.append(f"--logfile={Path(directory) / 'export.log'}")
         output = command(args, cwd=CONFIG)
     if fmt == "deeplink":
-        link = re.search(r"(?m)^tt://\?\S+", output)
+        link = re.search(r"(?m)^(?:tt|sar)://\?\S+", output)
         if not link:
             raise ValueError("Sp did not return a link.")
         return link.group()

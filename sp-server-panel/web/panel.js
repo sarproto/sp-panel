@@ -75,7 +75,7 @@ for (const form of document.querySelectorAll("form[data-copy]")) {
       });
       if (!response.ok || response.redirected) throw new Error("Export failed.");
       const link = (await response.text()).trim();
-      if (!link.startsWith("tt://?")) throw new Error("Invalid link.");
+      if (!link.startsWith("tt://?") && !link.startsWith("sar://?")) throw new Error("Invalid link.");
       await navigator.clipboard.writeText(link);
       status.textContent = "Connection link copied.";
     } catch {

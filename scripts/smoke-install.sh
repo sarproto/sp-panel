@@ -367,7 +367,8 @@ JSON
 snapshot >"$work/before"
 version=$(cat "$work/source/VERSION")
 patch_version=${version##*.}
-next_version="${version%.*}.$((patch_version + 1))"
+printf -v next_version '%s.%02d' "${version%.*}" $((10#$patch_version + 1))
+printf -v broken_version '%s.%02d' "${version%.*}" $((10#$patch_version + 2))
 echo "$next_version" >"$work/source/VERSION"
 install_panel
 grep -Eq '^Configuration backup: sp-.+\.zip$' "$work/install.log"
@@ -379,7 +380,7 @@ snapshot | diff - "$work/before"
 # A live process serving a broken sign-in page must still trigger rollback.
 sed -i '/{{ token() }}/d' "$work/source/templates/login.html"
 sed -i 's/^Description=.*/Description=sp test candidate/' "$work/source/systemd/sp.service"
-echo "${version%.*}.$((patch_version + 2))" >"$work/source/VERSION"
+echo "$broken_version" >"$work/source/VERSION"
 if install_panel; then
     echo "Invalid upgrade unexpectedly succeeded." >&2
     exit 1

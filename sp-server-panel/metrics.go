@@ -250,14 +250,24 @@ func (e *endpoint) measureSpeed(now time.Time, rows []clientMetrics) {
 }
 
 func (p *panel) usageSummaries(ctx context.Context, i inbound) []usageSummary {
+	return p.collectUsageSummaries(ctx, i, true)
+}
+
+func (p *panel) usageSummariesReadOnly(ctx context.Context, i inbound) []usageSummary {
+	return p.collectUsageSummaries(ctx, i, false)
+}
+
+func (p *panel) collectUsageSummaries(ctx context.Context, i inbound, persist bool) []usageSummary {
 	id := i.ID
 	var live []clientMetrics
 	e := p.endpoints[id]
 	if e != nil && e.running() {
 		if rows, err := e.readMetrics(ctx); err == nil {
 			live = rows
-			p.sampleUsage(id, e, rows)
-			p.saveUsage()
+			if persist {
+				p.sampleUsage(id, e, rows)
+				p.saveUsage()
+			}
 		}
 	}
 	data := make([]usageSummary, 0, len(live))

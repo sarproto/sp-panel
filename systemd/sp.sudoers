@@ -1,4 +1,4 @@
-sp ALL=(root) NOPASSWD: /usr/bin/systemctl restart sp.service, /usr/bin/systemctl stop sp.service, /usr/bin/systemctl reload sp.service, /usr/bin/systemctl restart sp-endpoint.service, /usr/bin/systemctl stop sp-endpoint.service, /usr/bin/systemctl reload sp-endpoint.service, /usr/bin/systemctl restart sp-router.service, /usr/bin/systemctl stop sp-router.service
+sp ALL=(root) NOPASSWD: /usr/bin/systemctl restart sp-endpoint.service, /usr/bin/systemctl stop sp-endpoint.service, /usr/bin/systemctl reload sp-endpoint.service, /usr/bin/systemctl restart sp-router.service, /usr/bin/systemctl stop sp-router.service
 Cmnd_Alias SP_JOURNALS = /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=sp.service, \
                           /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=sp-endpoint.service, \
                           /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=sp-router.service, \

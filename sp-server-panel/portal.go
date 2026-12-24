@@ -127,7 +127,7 @@ func (p *panel) clientPortal(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			view := portalView{Name: c.Name, Quota: c.QuotaBytes, Expiry: c.ExpiresAt}
-			for _, row := range p.usageSummaries(r.Context(), i) {
+			for _, row := range p.usageSummariesReadOnly(r.Context(), i) {
 				if row.Login == c.Login {
 					view.Usage = &row
 					if c.QuotaBytes > 0 {

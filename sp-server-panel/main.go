@@ -26,6 +26,8 @@ import (
 	"time"
 )
 
+var version = "0.1.0-dev"
+
 //go:embed web/*
 var assets embed.FS
 var pages = template.Must(template.New("panel.html").Funcs(template.FuncMap{
@@ -133,7 +135,7 @@ func run() error {
 			return restoreBackup(absolute, *archive)
 		}
 	case "version":
-		fmt.Println("sp 0.1.0-dev")
+		fmt.Println("sp " + version)
 		return nil
 	default:
 		return errors.New("usage: sp init|serve|reset-password|backup|verify-backup|restore-backup|version")
@@ -302,9 +304,12 @@ func (p *panel) handler() http.Handler {
 	safe := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.TLS != nil {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		if err := safe.Check(r); err != nil {
 			http.Error(w, "Cross-origin request", 403)
 			return
@@ -325,7 +330,8 @@ func (p *panel) handler() http.Handler {
 			http.Error(w, "Method not allowed", 405)
 			return
 		}
-		if r.Method == "GET" && (r.URL.Path == "/web/panel.css" || r.URL.Path == "/web/panel.js") {
+		if r.Method == "GET" && (r.URL.Path == "/web/panel.css" || r.URL.Path == "/web/panel.js" || r.URL.Path == "/web/favicon.svg") {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
 			http.ServeFileFS(w, r, assets, strings.TrimPrefix(r.URL.Path, "/"))
 			return
 		}
@@ -440,13 +446,20 @@ func (p *panel) login(w http.ResponseWriter, r *http.Request) {
 		render(w, 429, page{View: "login", TOTPEnabled: p.data.TOTPSecret != "", Error: "Too many attempts. Try again in a minute."})
 		return
 	}
-	if len(r.PostForm.Get("password")) > 1024 {
+	password := r.PostForm.Get("password")
+	if len(password) > 1024 {
 		p.recordAudit("sign_in.failed", "")
 		http.Error(w, "Invalid credentials", 400)
 		return
 	}
-	actual := hashPassword(r.PostForm.Get("password"), p.data.Salt)
-	if subtle.ConstantTimeCompare(actual, p.data.Hash) != 1 || r.PostForm.Get("login") != p.data.Login {
+	// Run CPU-intensive PBKDF2-SHA256 without holding p.mu so concurrent requests stay responsive.
+	salt := slices.Clone(p.data.Salt)
+	expectedHash := slices.Clone(p.data.Hash)
+	expectedLogin := p.data.Login
+	p.mu.Unlock()
+	actual := hashPassword(password, salt)
+	p.mu.Lock()
+	if subtle.ConstantTimeCompare(actual, expectedHash) != 1 || r.PostForm.Get("login") != expectedLogin {
 		p.recordAudit("sign_in.failed", "")
 		render(w, 401, page{View: "login", TOTPEnabled: p.data.TOTPSecret != "", Error: "Invalid sign-in details."})
 		return
@@ -493,14 +506,27 @@ func (p *panel) allowPasswordAttempt(key string, now time.Time) bool {
 }
 
 func allowAttempt(attempts map[string]attempt, key string, now time.Time) bool {
-	for key, a := range attempts {
+	for k, a := range attempts {
 		if !a.until.After(now) {
-			delete(attempts, key)
+			delete(attempts, k)
 		}
 	}
 	a := attempts[key]
-	if a.count >= 5 || len(attempts) >= 256 && a.count == 0 {
+	if a.count >= 5 {
 		return false
+	}
+	if a.count == 0 && len(attempts) >= 256 {
+		// Evict the entry expiring soonest so a flood of distinct IPs cannot permanently lock out admins.
+		var oldestKey string
+		var oldestTime time.Time
+		for k, v := range attempts {
+			if oldestKey == "" || v.until.Before(oldestTime) {
+				oldestKey, oldestTime = k, v.until
+			}
+		}
+		if oldestKey != "" {
+			delete(attempts, oldestKey)
+		}
 	}
 	if a.count == 0 {
 		a.until = now.Add(time.Minute)

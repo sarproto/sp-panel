@@ -132,7 +132,8 @@ AMD64 Linux under WSL2 with pinned upstream binaries: administrator sign-in, CSR
 
 Local panel archives are 3,181,356 bytes for AMD64 and 2,701,272 bytes for ARM64. The AMD64 panel binary is 10,068,128 bytes unpacked. Embedded frontend sources total 10,499 bytes. The upstream AMD64 Endpoint and Client binaries are 19,592,528 and 9,676,464 bytes respectively. On WSL2, the empty panel reported 8,704 KiB RSS and used zero measured CPU ticks in a three-second sample.
 
-Apache License 2.0.
 **Outbounds → Test SOCKS5** measures TCP connection and SOCKS5 negotiation time. **Check public IP** sends a single HTTPS request through the selected proxy to [ipify](https://www.ipify.org/). The local negotiation check can pass even if public egress fails. Checks do not change routing.
 
 Edit or disable a SOCKS5 outbound from its entry. Disabling keeps each Inbound attached and blocks forwarding until the outbound is enabled again. Changes to address or enabled state apply only to associated Inbounds. A name change leaves those processes running.
+
+Apache License 2.0.

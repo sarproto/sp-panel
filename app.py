@@ -67,7 +67,7 @@ def settings():
         info = SETTINGS.stat()
     except OSError:
         return json.loads(b.read(SETTINGS))
-    key = (str(SETTINGS), info.st_mtime_ns, info.st_size)
+    key = (str(SETTINGS), info.st_ino, info.st_mtime_ns, info.st_size)
     with _settings_lock:
         if _settings_cache is not None and _settings_cache[0] == key:
             return _settings_cache[1]
@@ -136,12 +136,15 @@ def guard():
 
 @app.after_request
 def headers(response):
-    response.headers.update({
+    hdrs = {
         "Cache-Control": "public, max-age=300" if request.endpoint == "static" else "no-store",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
-        "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-    })
+        "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    }
+    if PUBLIC_HTTPS or (request.environ.get("sp.settings") and request.environ["sp.settings"].get("secure_cookie")):
+        hdrs["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers.update(hdrs)
     event = request.environ.get("sp.audit_action")
     if event:
         result = "rejected" if response.status_code >= 400 or request.environ.get("sp.action_failed") else "completed"
@@ -258,7 +261,7 @@ def logout():
 @action("panel_settings")
 def revoke_sessions():
     config = request_settings().copy()
-    if not check_password_hash(config["password_hash"], request.form.get("current_password", "")):
+    if not check_password_hash(config["password_hash"], _bounded_password(request.form.get("current_password", ""))):
         raise ValueError("Enter the current password.")
     config["session_epoch"] = secrets.token_hex(16)
     b.write_json(SETTINGS, config)
@@ -274,7 +277,7 @@ def mfa():
     database = b.STATE / "sign-in.sqlite3"
     code = request.form.get("code", "")
     if operation in ("begin", "disable") and not check_password_hash(
-        config["password_hash"], request.form.get("current_password", "")
+        config["password_hash"], _bounded_password(request.form.get("current_password", ""))
     ):
         raise ValueError("Enter the current password.")
     if operation == "begin" and not config.get("totp_secret"):
@@ -506,13 +509,13 @@ def backups():
             snapshots.import_archive(upload.stream)
             return saved("backups", "Backup imported and verified.")
         if operation == "delete":
-            if not check_password_hash(request_settings()["password_hash"], request.form.get("current_password", "")):
+            if not check_password_hash(request_settings()["password_hash"], _bounded_password(request.form.get("current_password", ""))):
                 raise ValueError("Enter your current administrator password.")
             snapshots.archive_path(request.form.get("name", "")).unlink()
             return saved("backups", "Backup deleted.")
         if operation == "restore":
             config = request_settings()
-            if not check_password_hash(config["password_hash"], request.form.get("current_password", "")):
+            if not check_password_hash(config["password_hash"], _bounded_password(request.form.get("current_password", ""))):
                 raise ValueError("Enter your current administrator password.")
             path = snapshots.restore(request.form.get("name", ""), config, request.remote_addr or "")
             if path is not None:
@@ -542,7 +545,7 @@ def updates():
         if operation == "check":
             release = updater.latest(VERSION)
         elif operation == "install":
-            if not check_password_hash(request_settings()["password_hash"], request.form.get("current_password", "")):
+            if not check_password_hash(request_settings()["password_hash"], _bounded_password(request.form.get("current_password", ""))):
                 raise ValueError("Enter your current administrator password.")
             release = updater.latest(VERSION)
             if not release["compatible"]:
@@ -612,15 +615,16 @@ def quick_setup():
         return None
     port = 8443 if PUBLIC_HTTPS else 443
     try:
-        ip_address(host)
+        parsed_ip = ip_address(host)
     except ValueError:
         try:
             name = tls.hostname(host)
         except ValueError:
             return None
         return {"hostname": name, "address": "", "target": f"{name}:{port}"}
-    # Opened by IP: keep a DNS label for TLS SNI and connect clients to the IP.
-    return {"hostname": "vpn.local", "address": f"{host}:{port}", "target": f"{host}:{port}"}
+    # Opened by IP: keep a DNS label for TLS SNI and connect clients to the IP (bracketed for IPv6).
+    formatted = f"[{parsed_ip}]" if parsed_ip.version == 6 else str(parsed_ip)
+    return {"hostname": "vpn.local", "address": f"{formatted}:{port}", "target": f"{formatted}:{port}"}
 
 def render_endpoint_page(preview=None, candidate=None, source=None, source_revision=None, save_error=None,
                          raw=None, vpn=None, hosts_raw=None, routing_raw=None):
@@ -754,6 +758,7 @@ def save_source():
             else:
                 tomlkit.parse(data[key])
                 changes[path] = data[key]
+        snapshots.create(["endpoint", "clients"], VERSION, reason="pre-config")
         b.apply_endpoint(changes, vpn)
     except OPERATION_ERRORS as error:
         return render_endpoint_page(source=data, source_revision=request.form.get("revision"),
@@ -766,6 +771,7 @@ def save_launch():
     options = {key: request.form.get(key, "").strip() for key in
                ("loglvl", "logfile", "jobs", "sentry_dsn")}
     b.endpoint_command(options)
+    snapshots.create(["endpoint", "clients"], VERSION, reason="pre-config")
     b.apply_endpoint({b.LAUNCH: json.dumps(options, indent=2) + "\n"}, read_vpn())
     return saved("endpoint", "Startup options saved.")
 
@@ -789,10 +795,12 @@ def setup_endpoint():
     if public:
         host, _, public_port = public.rpartition(":")
         try:
-            public = f"{ip_address(host.strip('[]'))}:{int(public_port)}"
+            pub_ip = ip_address(host.strip("[]"))
+            port_num = int(public_port)
+            public = f"[{pub_ip}]:{port_num}" if pub_ip.version == 6 else f"{pub_ip}:{port_num}"
         except ValueError:
             raise ValueError("Invalid public address for client exports.") from None
-        if not 1 <= int(public_port) <= 65535:
+        if not 1 <= port_num <= 65535:
             raise ValueError("Invalid public address for client exports.")
     password = secrets.token_urlsafe(24)
     bind = f"[{address}]" if address.version == 6 else str(address)
@@ -834,7 +842,7 @@ def setup_endpoint():
     changes[b.VPN] = tomlkit.dumps(vpn)
     b.apply_endpoint(changes, vpn)
     if public:
-        config = settings()
+        config = settings().copy()
         if not config.get("address"):
             config["address"] = public
             b.write_json(SETTINGS, config)
@@ -1027,6 +1035,9 @@ def clean_path(value):
         raise ValueError("The path must start with / and contain only letters A-Z, digits, underscores, hyphens, and slash separators.")
     return value
 
+def _bounded_password(value):
+    return value if isinstance(value, str) and len(value) <= 256 else ""
+
 @app.post("/settings")
 @action("panel_settings")
 def save_settings():
@@ -1035,9 +1046,12 @@ def save_settings():
     path = clean_path(form.get("path", "").strip())
     username = form.get("username", "").strip()
     password = form.get("password", "")
+    address = form.get("address", "").strip()
+    if len(address) > 255 or any(ch.isspace() or ord(ch) < 32 for ch in address):
+        raise ValueError("Enter a valid public export address (up to 255 characters, no spaces).")
     if not username or len(username) > 64 or (password and not 12 <= len(password) <= 256):
         raise ValueError("Enter a username of up to 64 characters and a new password of 12-256 characters.")
-    if not check_password_hash(config["password_hash"], form.get("current_password", "")):
+    if not check_password_hash(config["password_hash"], _bounded_password(form.get("current_password", ""))):
         raise ValueError("Enter the current password.")
     old_path = config["path"]
     secure = PUBLIC_HTTPS or form.get("secure_cookie") == "on"
@@ -1050,7 +1064,7 @@ def save_settings():
             raise ValueError("Include your current IP address in the allowlist or leave the allowlist empty.")
         config["ip_allowlist"] = networks
     changed_login = username != config["username"] or bool(password)
-    config.update(path=path, address=form.get("address", "").strip(),
+    config.update(path=path, address=address,
                   username=username, secure_cookie=secure)
     if password:
         config["password_hash"] = generate_password_hash(password)

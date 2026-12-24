@@ -1,6 +1,6 @@
 # SP Server Panel
 
-Follow [SPECIFICATION.md](SPECIFICATION.md) as the product contract. The independent implementation lives in `sp-server-panel/`. The parent Python project is a reference.
+Follow the product contract and architecture docs in `sp-server-panel/README.md` and `sp-server-panel/API.md`. The independent implementation lives in `sp-server-panel/`. The parent Python project is a reference.
 
 - Keep one local administration process, a compact server-rendered UI and isolated Endpoint instances. Use explicit native settings confirmed against pinned upstream sources.
 - Keep the panel unprivileged. Restrict credentials, state and private keys to the service user. Never log credentials or export links.

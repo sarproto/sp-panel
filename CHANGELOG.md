@@ -2,6 +2,14 @@
 
 Versions are named by publication date: YY.MM.DD.
 
+## 26.12.24
+
+- Security: restrict `--logfile` startup option to `/var/lib/sp/logs`, add HSTS headers in HTTPS mode, fix `/root/sp-signin.txt` creation umask, remove unneeded `sp.service` sudoers entries, and bound post-auth `current_password` checks.
+- Fixes: allow CSS `data:` images in CSP (restoring custom checkboxes and select arrows), bracket IPv6 addresses in quick-setup/custom setup, create pre-config backups for raw TOML and startup options, fix `acme.py` hostname normalization and per-host error isolation, fix `sp info`/`sp recover`/HTTPS install exit codes, and fix `smoke-install.sh` octal arithmetic on days 01–09.
+- Compatibility: accept both `tt://` and `sar://` export deep links in both the Python panel and Go `sp-server-panel`.
+- Go `sp-server-panel`: inject release version via `-ldflags`, release `p.mu` during PBKDF2 login verification, handle blocked SOCKS connections concurrently, prune scheduled backups to 7 copies, clear session cookie on TOTP changes, fix `aria-current`, upgrade binary on reinstall, add SVG favicon, and run Go tests/ship `sp-server-panel-install.sh` in releases.
+- Branding & docs: add hero banner, badges, SVG favicon, and fix stale service/documentation references.
+
 ## 26.12.22
 
 - Add the standalone zero-dependency Go `sp-server-panel` implementation with Linux `amd64` and `arm64` release archives.

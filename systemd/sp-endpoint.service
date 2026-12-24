@@ -12,6 +12,7 @@ User=sp
 Group=sp
 WorkingDirectory=/etc/sp
 Environment=SP_STATE=/var/lib/sp
+Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/opt/sp/venv/bin/python /opt/sp/app.py --run-endpoint
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SP Server Panel</title>
+<link rel="icon" type="image/svg+xml" href="/web/favicon.svg">
 <link rel="stylesheet" href="/web/panel.css">
 <script src="/web/panel.js" defer></script>
 </head>
@@ -51,10 +52,10 @@
 {{else}}
 <aside><strong>SP</strong>
 <nav>
-<a href="/" {{if or (eq .View "overview") (eq .View "backups")}}aria-current="page"{{end}}>Overview</a>
+<a href="/" {{if or (eq .View "overview") (eq .View "backups") (eq .View "diagnostics")}}aria-current="page"{{end}}>Overview</a>
 <a href="/inbounds" {{if eq .View "inbounds"}}aria-current="page"{{end}}>Inbounds</a>
 <a href="/outbounds" {{if eq .View "outbounds"}}aria-current="page"{{end}}>Outbounds</a>
-<a href="/settings" {{if or (eq .View "settings") (eq .View "audit")}}aria-current="page"{{end}}>Settings</a>
+<a href="/settings" {{if or (eq .View "settings") (eq .View "audit") (eq .View "totp") (eq .View "allowlist")}}aria-current="page"{{end}}>Settings</a>
 </nav>
 <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form>
 </aside>
