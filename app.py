@@ -1,4 +1,4 @@
-"""Server-rendered Sp admin panel."""
+"""Server-rendered St admin panel."""
 import argparse
 from difflib import unified_diff
 import hashlib
@@ -46,10 +46,10 @@ from monitoring import PERIODS, collect_sample, history, host_metrics
 
 SETTINGS = b.STATE / "panel.json"
 VERSION = b.read(Path(__file__).with_name("VERSION"), "dev").strip()
-PUBLIC_HTTPS = os.environ.get("SP_REQUIRE_HTTPS") == "1"
+PUBLIC_HTTPS = os.environ.get("ST_REQUIRE_HTTPS") == "1"
 HOST_TYPES = {"main_hosts": "VPN", "ping_hosts": "Health check",
               "speedtest_hosts": "Speed test", "reverse_proxy_hosts": "Reverse proxy"}
-SERVICE_UNITS = {b.ENDPOINT_UNIT: "Sp Endpoint", b.ROUTER_UNIT: "Xray routing"}
+SERVICE_UNITS = {b.ENDPOINT_UNIT: "St Endpoint", b.ROUTER_UNIT: "Xray routing"}
 FILE_KEYS = ("vpn", "hosts", "credentials", "rules")
 OPERATION_ERRORS = (ValueError, ParseError, OSError, RuntimeError, subprocess.TimeoutExpired)
 app = Flask(__name__)
@@ -77,7 +77,7 @@ def settings():
     return config
 
 def request_settings():
-    return request.environ.get("sp.settings") or settings()
+    return request.environ.get("st.settings") or settings()
 
 class PanelSession(SecureCookieSessionInterface):
     def get_cookie_path(self, app):
@@ -92,7 +92,7 @@ def mounted_app(wsgi_app):
     def dispatch(environ, start_response):
         if environ["PATH_INFO"].startswith(acme.CHALLENGE_PREFIX):
             return wsgi_app(environ, start_response)
-        config = environ["sp.settings"] = settings()
+        config = environ["st.settings"] = settings()
         base = config["path"]
         path = environ["PATH_INFO"]
         if base:
@@ -112,7 +112,7 @@ def session_id(config):
                        + config.get("session_epoch", "").encode(), "sha256").hex()
 
 def health_token(config):
-    return hmac.digest(config["secret"].encode(), b"sp sign-in health check", "sha256").hex()
+    return hmac.digest(config["secret"].encode(), b"st sign-in health check", "sha256").hex()
 
 @app.before_request
 def guard():
@@ -121,7 +121,7 @@ def guard():
     config = request_settings()
     if not auth.address_allowed(config.get("ip_allowlist", []), request.remote_addr or ""):
         is_probe = (request.endpoint == "login" and request.method == "GET"
-                    and hmac.compare_digest(request.headers.get("X-Sp-Health", "").encode(), health_token(config).encode()))
+                    and hmac.compare_digest(request.headers.get("X-St-Health", "").encode(), health_token(config).encode()))
         if not is_probe:
             abort(403)
     protected = request.endpoint not in ("login", "static")
@@ -129,7 +129,7 @@ def guard():
         return redirect(url_for("login"))
     if request.method == "POST":
         if protected:
-            request.environ["sp.audit_action"] = request.endpoint
+            request.environ["st.audit_action"] = request.endpoint
         token = session.get("csrf", "")
         if not token or not hmac.compare_digest(request.form.get("csrf", "").encode(), token.encode()):
             abort(403)
@@ -142,12 +142,12 @@ def headers(response):
         "Referrer-Policy": "no-referrer",
         "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     }
-    if PUBLIC_HTTPS or (request.environ.get("sp.settings") and request.environ["sp.settings"].get("secure_cookie")):
+    if PUBLIC_HTTPS or (request.environ.get("st.settings") and request.environ["st.settings"].get("secure_cookie")):
         hdrs["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers.update(hdrs)
-    event = request.environ.get("sp.audit_action")
+    event = request.environ.get("st.audit_action")
     if event:
-        result = "rejected" if response.status_code >= 400 or request.environ.get("sp.action_failed") else "completed"
+        result = "rejected" if response.status_code >= 400 or request.environ.get("st.action_failed") else "completed"
         app.logger.info("Audit: %s %s from %r", event, result, request.remote_addr)
         # A preview or validation only reads the proposed configuration.
         if request.form.get("operation") not in ("preview", "validate"):
@@ -174,16 +174,16 @@ def action(page):
         def wrapped(*args, **kwargs):
             try:
                 with (b.configuration_change() if request.method == "POST" else b.LOCK):
-                    if request.method == "POST" and "sp.settings" in request.environ:
-                        request.environ["sp.settings"] = config = settings()
+                    if request.method == "POST" and "st.settings" in request.environ:
+                        request.environ["st.settings"] = config = settings()
                         if not auth.address_allowed(config.get("ip_allowlist", []), request.remote_addr or ""):
                             abort(403)
                         if not authenticated(config):
-                            request.environ["sp.action_failed"] = True
+                            request.environ["st.action_failed"] = True
                             return redirect(config["path"] + "/login")
                     return function(*args, **kwargs)
             except OPERATION_ERRORS as error:
-                request.environ["sp.action_failed"] = True
+                request.environ["st.action_failed"] = True
                 if function.__name__ == "setup_endpoint":
                     fields = ("hostname", "bind", "port", "username", "cert_chain_path", "private_key_path", "acme_email")
                     session["setup_form"] = {key: value for key in fields
@@ -199,15 +199,15 @@ def saved(page, message):
     return redirect(url_for(page))
 
 def panel_bind():
-    host = "127.0.0.1" if PUBLIC_HTTPS else os.environ.get("SP_BIND", "127.0.0.1")
-    return host, int(os.environ.get("SP_PORT", "8080"))
+    host = "127.0.0.1" if PUBLIC_HTTPS else os.environ.get("ST_BIND", "127.0.0.1")
+    return host, int(os.environ.get("ST_PORT", "8080"))
 
 def verify_panel_http():
     host, port = panel_bind()
     host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
     config = settings()
     path = config["path"] + "/login"
-    headers = {"X-Sp-Health": health_token(config)}
+    headers = {"X-St-Health": health_token(config)}
     for _ in range(20):
         connection = HTTPConnection(host, port, timeout=1)
         try:
@@ -273,7 +273,7 @@ def revoke_sessions():
 def mfa():
     config = request_settings().copy()
     operation = request.form.get("operation")
-    serializer = URLSafeTimedSerializer(config["secret"], salt="sp-totp-enrollment")
+    serializer = URLSafeTimedSerializer(config["secret"], salt="st-totp-enrollment")
     database = b.STATE / "sign-in.sqlite3"
     code = request.form.get("code", "")
     if operation in ("begin", "disable") and not check_password_hash(
@@ -374,7 +374,7 @@ def dashboard():
     router_state = states[b.ROUTER_UNIT] if routed else "disabled"
     services = [
         {"name": "Panel", "state": "active", "href": None, "unit": None},
-        {"name": "Sp Endpoint", "state": endpoint_state,
+        {"name": "St Endpoint", "state": endpoint_state,
          "href": url_for("endpoint"), "unit": b.ENDPOINT_UNIT if configured else None},
         {"name": "Xray routing", "state": router_state,
          "href": url_for("routing"), "unit": b.ROUTER_UNIT if routed else None},
@@ -384,7 +384,7 @@ def dashboard():
     tls_ok = bool(certificates) and all(
         item["status"] is not None and item["status"]["days"] > 0 for item in certificates)
     checks = [
-        {"label": "Sp configured", "ok": configured, "href": url_for("endpoint"), "required": True},
+        {"label": "St configured", "ok": configured, "href": url_for("endpoint"), "required": True},
         {"label": "Endpoint running", "ok": endpoint_state == "active", "href": url_for("endpoint"), "required": True},
         {"label": "Client access", "ok": bool(accounts), "href": url_for("index"), "required": True},
         {"label": "Valid TLS certificate", "ok": tls_ok, "href": url_for("tls_hosts"), "required": True},
@@ -408,7 +408,7 @@ def restart_service():
     if unit not in SERVICE_UNITS:
         raise ValueError("Choose a service managed by the panel.")
     if unit == b.ENDPOINT_UNIT and not (b.VPN.is_file() and b.HOSTS.is_file()):
-        raise ValueError("Configure Sp before restarting the endpoint.")
+        raise ValueError("Configure St before restarting the endpoint.")
     if unit == b.ROUTER_UNIT and not routing_enabled():
         raise ValueError("Enable routing before restarting Xray.")
     b.service("restart", unit)
@@ -469,7 +469,7 @@ def logs():
                                       time.time() - PERIODS[period] if period else None)
     except OPERATION_ERRORS:
         rows = []
-        error = "The service journal is unavailable. Check the service and sp's journal permissions."
+        error = "The service journal is unavailable. Check the service and st's journal permissions."
     else:
         error = None
     filters = {"source": source, "period": period, "level": level, "q": query}
@@ -478,7 +478,7 @@ def logs():
             return Response(error, status=503, mimetype="text/plain")
         text = "\n".join(f"{row['time']} [{row['level']}] {row['message']}" for row in rows)
         return Response(text + "\n" if rows else "", mimetype="text/plain",
-                        headers={"Content-Disposition": f'attachment; filename="sp-{source}.log"'})
+                        headers={"Content-Disposition": f'attachment; filename="st-{source}.log"'})
     return render_template("logs.html", filters=filters, sources=service_logs.SOURCES,
                            periods=PERIODS, rows=rows, error=error, follow=request.args.get("follow") == "1")
 
@@ -505,7 +505,7 @@ def backups():
         if operation == "import":
             upload = request.files.get("archive")
             if not upload or not upload.filename:
-                raise ValueError("Choose a sp backup ZIP file.")
+                raise ValueError("Choose a st backup ZIP file.")
             snapshots.import_archive(upload.stream)
             return saved("backups", "Backup imported and verified.")
         if operation == "delete":
@@ -565,7 +565,7 @@ def update_client():
     manager = ClientManager(read_vpn())
     operation = request.form.get("operation", "")
     if not manager.vpn.get("credentials_file") and manager.entries:
-        raise ValueError("Select the existing client credentials file in Sp settings.")
+        raise ValueError("Select the existing client credentials file in St settings.")
     names = list(dict.fromkeys(request.form.getlist("selected"))) if operation.startswith("bulk-") else [
         request.form.get("username", "").strip()
     ]
@@ -656,7 +656,7 @@ def render_setup_page():
 def endpoint():
     if not (b.VPN.is_file() and b.HOSTS.is_file()):
         if request.method == "POST":
-            raise ValueError("Complete Sp setup first.")
+            raise ValueError("Complete St setup first.")
         return render_setup_page()
     raw = b.read(b.VPN)
     vpn = tomlkit.parse(raw)
@@ -677,7 +677,7 @@ def endpoint():
                 raise ValueError("Preview the current changes before applying them.")
             snapshots.create(["endpoint", "clients"], VERSION, reason="pre-config")
             b.apply_endpoint({b.VPN: candidate}, vpn)
-            return saved("endpoint", "Sp settings applied. Previous configuration saved in Backups.")
+            return saved("endpoint", "St settings applied. Previous configuration saved in Backups.")
         if request.form.get("operation") != "preview":
             abort(400)
         return render_endpoint_page(
@@ -763,7 +763,7 @@ def save_source():
     except OPERATION_ERRORS as error:
         return render_endpoint_page(source=data, source_revision=request.form.get("revision"),
                                     save_error=str(error)), 400
-    return saved("endpoint", "Configuration saved. Sp restarted.")
+    return saved("endpoint", "Configuration saved. St restarted.")
 
 @app.post("/launch")
 @action("endpoint")
@@ -779,7 +779,7 @@ def save_launch():
 @action("endpoint")
 def setup_endpoint():
     if b.VPN.exists() or b.HOSTS.exists():
-        raise ValueError("Endpoint configuration already exists. Open Sp settings to manage it.")
+        raise ValueError("Endpoint configuration already exists. Open St settings to manage it.")
     form = request.form
     hostname = tls.hostname(form.get("hostname", ""))
     address = ip_address(form.get("bind", "").strip())
@@ -846,7 +846,7 @@ def setup_endpoint():
         if not config.get("address"):
             config["address"] = public
             b.write_json(SETTINGS, config)
-    return saved("index", "Sp is running. Open the first client's actions to export a connection.")
+    return saved("index", "St is running. Open the first client's actions to export a connection.")
 
 @app.get("/tls")
 def tls_hosts():
@@ -1072,7 +1072,7 @@ def save_settings():
         config["session_epoch"] = secrets.token_hex(16)
         session.clear()
     b.write_json(SETTINGS, config)
-    request.environ["sp.settings"] = config
+    request.environ["st.settings"] = config
     if changed_login or path != old_path:
         return redirect(path + "/login")
     return saved("panel_settings", "Panel settings saved.")
@@ -1130,7 +1130,7 @@ def main():
         if args.reset_login or not SETTINGS.exists():
             config = settings() if SETTINGS.exists() else {"secret": secrets.token_hex(32), "address": ""}
             password = secrets.token_urlsafe(24)
-            path = clean_path(args.path) if args.path is not None else config.get("path", "/sp")
+            path = clean_path(args.path) if args.path is not None else config.get("path", "/st")
             config.update(path=path, username=args.username or config.get("username", "admin"),
                           password_hash=generate_password_hash(password), secure_cookie=config.get("secure_cookie", False))
             if args.clear_totp:
@@ -1138,7 +1138,7 @@ def main():
             if args.clear_allowlist:
                 config.pop("ip_allowlist", None)
             b.write_json(SETTINGS, config)
-            print(f"sp {path or '/'} | {config['username']} | {password}")
+            print(f"st {path or '/'} | {config['username']} | {password}")
         return
     app.secret_key = settings()["secret"]
     app.logger.setLevel(logging.INFO)

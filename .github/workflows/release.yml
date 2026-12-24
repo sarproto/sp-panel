@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: sp-server-panel/go.mod
+          go-version-file: st-server-panel/go.mod
           cache: false
       - name: Build and exercise release assets
         env:
@@ -63,17 +63,17 @@ jobs:
         run: |
           bash scripts/package.sh "$RELEASE_TAG"
           bash scripts/smoke-install.sh
-          if [ -d sp-server-panel ]; then
-            (cd sp-server-panel && go vet ./... && go test -race ./...)
-            bash sp-server-panel/scripts/build-release.sh "$PWD/dist/sp-server-panel" "$RELEASE_TAG"
-            cp sp-server-panel/scripts/install.sh "$PWD/dist/sp-server-panel/sp-server-panel-install.sh"
+          if [ -d st-server-panel ]; then
+            (cd st-server-panel && go vet ./... && go test -race ./...)
+            bash st-server-panel/scripts/build-release.sh "$PWD/dist/st-server-panel" "$RELEASE_TAG"
+            cp st-server-panel/scripts/install.sh "$PWD/dist/st-server-panel/st-server-panel-install.sh"
           fi
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          notes_file="$RUNNER_TEMP/sp-release-notes.md"
+          notes_file="$RUNNER_TEMP/st-release-notes.md"
           awk -v heading="## ${RELEASE_TAG}" '
             $0 == heading { active = 1; next }
             active && /^## / { exit }
@@ -81,14 +81,14 @@ jobs:
           ' CHANGELOG.md > "$notes_file"
           notes=(--generate-notes)
           if grep -q '[^[:space:]]' "$notes_file"; then notes=(--notes-file "$notes_file"); fi
-          assets=(dist/sp.tar.xz dist/sp.tar.xz.sha256 dist/bootstrap.sh dist/release-info.json)
-          if [ -d dist/sp-server-panel ]; then
+          assets=(dist/st.tar.xz dist/st.tar.xz.sha256 dist/bootstrap.sh dist/release-info.json)
+          if [ -d dist/st-server-panel ]; then
             assets+=(
-              dist/sp-server-panel/sp-linux-amd64.tar.xz
-              dist/sp-server-panel/sp-linux-amd64.tar.xz.sha256
-              dist/sp-server-panel/sp-linux-arm64.tar.xz
-              dist/sp-server-panel/sp-linux-arm64.tar.xz.sha256
-              dist/sp-server-panel/sp-server-panel-install.sh
+              dist/st-server-panel/st-linux-amd64.tar.xz
+              dist/st-server-panel/st-linux-amd64.tar.xz.sha256
+              dist/st-server-panel/st-linux-arm64.tar.xz
+              dist/st-server-panel/st-linux-arm64.tar.xz.sha256
+              dist/st-server-panel/st-server-panel-install.sh
             )
           fi
           gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" "${notes[@]}" "${assets[@]}"

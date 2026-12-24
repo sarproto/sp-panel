@@ -1,9 +1,0 @@
-# Managed by sp
-[Unit]
-Description=Install an official sp release
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/sp --queued-update
-TimeoutStartSec=20min
-UMask=0077

@@ -32,7 +32,7 @@ class PanelFixesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             settings_path = Path(tmp) / "panel.json"
             settings_path.write_text(
-                '{"path":"/sp","secret":"test-secret","password_hash":"x","username":"admin","secure_cookie":false,"ip_allowlist":[]}',
+                '{"path":"/st","secret":"test-secret","password_hash":"x","username":"admin","secure_cookie":false,"ip_allowlist":[]}',
                 encoding="utf-8",
             )
             client = panel_app.app.test_client()
@@ -40,14 +40,14 @@ class PanelFixesTest(unittest.TestCase):
                     patch.object(panel_app, "SETTINGS", settings_path), \
                     patch.object(panel_app, "_settings_cache", None), \
                     patch.object(panel_app, "PUBLIC_HTTPS", True):
-                resp = client.get("/sp/login")
+                resp = client.get("/st/login")
                 self.assertEqual(resp.status_code, 200)
                 csp = resp.headers.get("Content-Security-Policy", "")
                 self.assertIn("img-src 'self' data:", csp)
                 self.assertIn("Strict-Transport-Security", resp.headers)
 
     def test_quick_setup_brackets_ipv6_addresses(self):
-        with panel_app.app.test_request_context("/sp/endpoint", base_url="http://[2001:db8::1]:8080"):
+        with panel_app.app.test_request_context("/st/endpoint", base_url="http://[2001:db8::1]:8080"):
             with patch.object(panel_app, "PUBLIC_HTTPS", False):
                 setup = panel_app.quick_setup()
                 self.assertIsNotNone(setup)

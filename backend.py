@@ -1,4 +1,4 @@
-"""Sp files, native export, and systemd integration."""
+"""St files, native export, and systemd integration."""
 import json
 from ipaddress import ip_address
 import os
@@ -22,16 +22,16 @@ from routing import DEFAULT_ROUTING, ROUTER_ADDRESS, compile_routing, xray_env
 
 LOCK = RLock()
 ROUTER_FORWARD = {"socks5": {"address": ROUTER_ADDRESS, "extended_auth": False}}
-STATE = Path(os.environ.get("SP_STATE", ".sp")).resolve()
-CONFIG = Path(os.environ.get("SP_CONFIG", "/etc/sp")).resolve()
-ENDPOINT = os.environ.get("SP_ENDPOINT", "/opt/sp/sp_endpoint")
-XRAY = os.environ.get("SP_XRAY", "/opt/sp/xray/xray")
+STATE = Path(os.environ.get("ST_STATE", ".st")).resolve()
+CONFIG = Path(os.environ.get("ST_CONFIG", "/etc/st")).resolve()
+ENDPOINT = os.environ.get("ST_ENDPOINT", "/opt/st/st_endpoint")
+XRAY = os.environ.get("ST_XRAY", "/opt/st/xray/xray")
 VPN, HOSTS, ROUTING = CONFIG / "vpn.toml", CONFIG / "hosts.toml", STATE / "routing.json"
 LAUNCH = STATE / "endpoint.json"
 GEO = STATE / "geo"
 GEOFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.dat")
-ENDPOINT_UNIT, ROUTER_UNIT = "sp-endpoint.service", "sp-router.service"
-SYSTEMCTL = os.environ.get("SP_SYSTEMCTL", "/usr/bin/systemctl")
+ENDPOINT_UNIT, ROUTER_UNIT = "st-endpoint.service", "st-router.service"
+SYSTEMCTL = os.environ.get("ST_SYSTEMCTL", "/usr/bin/systemctl")
 
 @contextmanager
 def configuration_change():
@@ -107,14 +107,14 @@ def active_endpoint():
         time.sleep(2)
         if initial == set(command(args, timeout=3).splitlines()):
             return
-    raise RuntimeError("Sp Endpoint exited during startup. Check journalctl -u sp-endpoint.service.")
+    raise RuntimeError("St Endpoint exited during startup. Check journalctl -u st-endpoint.service.")
 
 def managed_path(value, fallback):
     if not isinstance(value if value is not None else fallback, str):
         raise ValueError("The configuration path must be a string.")
     path = (CONFIG / (value or fallback)).resolve()
     if not path.is_relative_to(CONFIG) or path in (CONFIG, VPN, HOSTS):
-        raise ValueError("Client credentials and connection filter files must be inside the Sp configuration directory.")
+        raise ValueError("Client credentials and connection filter files must be inside the St configuration directory.")
     return path
 
 def related(vpn):
@@ -168,7 +168,7 @@ def _validated_logfile(value):
     candidate = Path(raw)
     resolved = candidate.resolve() if candidate.is_absolute() else (log_dir / candidate).resolve()
     if not resolved.is_relative_to(log_dir) or resolved == log_dir:
-        raise ValueError("Log file must reside inside the panel logs directory (/var/lib/sp/logs).")
+        raise ValueError("Log file must reside inside the panel logs directory (/var/lib/st/logs).")
     check = log_dir
     for part in resolved.relative_to(log_dir).parts:
         check = check / part
@@ -354,7 +354,7 @@ def export_client(name, form):
     if fmt == "deeplink":
         link = re.search(r"(?m)^(?:tt|sar)://\?\S+", output)
         if not link:
-            raise ValueError("Sp did not return a link.")
+            raise ValueError("St did not return a link.")
         return link.group()
     # A successful native TOML export must itself be parseable.
     tomlkit.parse(output)

@@ -1,4 +1,4 @@
-"""Private, checksummed snapshots of sp configuration."""
+"""Private, checksummed snapshots of st configuration."""
 import hashlib
 import json
 import os
@@ -25,7 +25,7 @@ from routing import DEFAULT_ROUTING, compile_routing
 
 COMPONENTS = {"panel": "Panel settings", "endpoint": "Endpoint and managed TLS files",
               "clients": "Client credentials and profiles", "routing": "Routing", "geo": "Geodata"}
-NAME = re.compile(r"sp-\d{8}T\d{6}Z-[a-f0-9]{12}(?:-auto)?\.zip")
+NAME = re.compile(r"st-\d{8}T\d{6}Z-[a-f0-9]{12}(?:-auto)?\.zip")
 MANIFEST = "manifest.json"
 MAX_BYTES = 512 * 1024 * 1024
 MAX_ARCHIVE = MAX_BYTES + 1024 * 1024
@@ -105,7 +105,7 @@ def host_files(hosts):
 
 def archive_name(now, scheduled=False):
     suffix = "-auto" if scheduled else ""
-    return f"sp-{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(6)}{suffix}.zip"
+    return f"st-{now:%Y%m%dT%H%M%SZ}-{secrets.token_hex(6)}{suffix}.zip"
 
 def digest(stream, destination=None, allowance=MAX_BYTES):
     checksum = hashlib.sha256()
@@ -514,7 +514,7 @@ def validate_restore(changes, components, current, client_address=None):
         raise ValueError("Restore a matching Endpoint configuration and routing snapshot together.")
     if (not spec["enabled"] and b.ROUTING in changes and b.VPN not in changes
             and vpn.get("forward_protocol") == b.ROUTER_FORWARD and b.load_routing()["enabled"]):
-        raise ValueError("The Endpoint expects sp routing. Restore the matching routing snapshot.")
+        raise ValueError("The Endpoint expects st routing. Restore the matching routing snapshot.")
     return new_path, endpoint_changed, routing_changed, config if spec["enabled"] else None
 
 def restore(name, current, client_address=None):
@@ -569,7 +569,7 @@ def restore_staged(manifest, staged, current, client_address, rollback_certbot):
 
 def history():
     rows = []
-    for path in sorted(location().glob("sp-*.zip"), reverse=True):
+    for path in sorted(location().glob("st-*.zip"), reverse=True):
         if not NAME.fullmatch(path.name) or path.is_symlink() or not path.is_file():
             continue
         try:
@@ -614,7 +614,7 @@ def run_scheduled(version, now=None):
     try:
         name = create(config["components"], version, reason="scheduled")
     except (OSError, ValueError, tomlkit.exceptions.ParseError):
-        config["error"] = "The last scheduled backup failed. Check the sp backup service journal."
+        config["error"] = "The last scheduled backup failed. Check the st backup service journal."
         b.write_json(b.STATE / "backup-schedule.json", config)
         raise
     days = INTERVALS[config["interval"]][1]

@@ -22,9 +22,9 @@
 </form>
 {% endmacro %}
 {% block content %}
-{{ heading('Clients', 'Manage Sp access and connection imports.', 'Sp', endpoint, count) }}
+{{ heading('Clients', 'Manage St access and connection imports.', 'St', endpoint, count) }}
 {% if not initialized %}
-<p class="notice">Open <a href="{{ url_for('endpoint') }}">Sp</a> to set up the endpoint and create the first VPN client.</p>
+<p class="notice">Open <a href="{{ url_for('endpoint') }}">St</a> to set up the endpoint and create the first VPN client.</p>
 {% endif %}
 <section class="section">
   <form class="toolbar" method="get" action="{{ url_for('index') }}">

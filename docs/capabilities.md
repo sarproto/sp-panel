@@ -5,10 +5,10 @@ This map describes the deployment and configuration surface. Use the pinned upst
 | Layer | Owner | Lifecycle |
 | --- | --- | --- |
 | Administrative HTTPS | Caddy or an operator-managed HTTPS proxy | Independent of endpoint TLS. The application binds to loopback in HTTPS mode and requires secure session cookies. |
-| Administrative panel | sp | Starts during installation. A VPN configuration is optional at this point. |
-| VPN listener | Sp Endpoint 1.3.1 | The panel supplies the native TLS host, client credentials, and listener settings. Applying them requires a successful endpoint restart. |
+| Administrative panel | st | Starts during installation. A VPN configuration is optional at this point. |
+| VPN listener | St Endpoint 1.3.1 | The panel supplies the native TLS host, client credentials, and listener settings. Applying them requires a successful endpoint restart. |
 | Traffic routing | Xray 26.11.9 | Uses a local SOCKS5 inbound. Validate changes with Xray before restarting the router. |
-| VPN cascades | Sp Client 1.3.0 | The router starts a local SOCKS5 listener for each configured upstream Sp connection. |
+| VPN cascades | St Client 1.3.0 | The router starts a local SOCKS5 listener for each configured upstream St connection. |
 
 ## Initial endpoint fields
 
@@ -18,14 +18,14 @@ This map describes the deployment and configuration surface. Use the pinned upst
 | `listen_protocols.http2` | Optional protocol table in native TOML. | The panel enables it during setup to provide a TCP transport. |
 | `listen_protocols.quic` | Optional protocol table in native TOML. | Enabled when selected in the setup form. Requires the chosen port on UDP. |
 | `allow_private_network_connections` | Boolean. | Disabled in the initial VPN configuration. |
-| `credentials_file` | Path to native client credentials inside `/etc/sp`. | sp writes one `[[client]]` with a unique username and generated password during setup. |
-| `main_hosts` | List of TLS hosts with a hostname, certificate chain, and private key path. | Setup requires a DNS hostname. Both existing certificate paths can be supplied, sp can generate a self-signed pair, or ACME can issue a certificate. |
+| `credentials_file` | Path to native client credentials inside `/etc/st`. | st writes one `[[client]]` with a unique username and generated password during setup. |
+| `main_hosts` | List of TLS hosts with a hostname, certificate chain, and private key path. | Setup requires a DNS hostname. Both existing certificate paths can be supplied, st can generate a self-signed pair, or ACME can issue a certificate. |
 
 Only the setup form uses these defaults.
 
 ## Endpoint tabs
 
-The endpoint form groups native settings into four tabs. Every field is validated before the diff is shown. Applying a change saves a configuration backup, writes files atomically, restarts `sp-endpoint.service` when it is active, and restores the previous files if the restart fails.
+The endpoint form groups native settings into four tabs. Every field is validated before the diff is shown. Applying a change saves a configuration backup, writes files atomically, restarts `st-endpoint.service` when it is active, and restores the previous files if the restart fails.
 
 ### General
 
@@ -71,7 +71,7 @@ The endpoint form groups native settings into four tabs. Every field is validate
 | `non_connect_auth_failure_status_code` | One of 407, 405, 404, 403, or inherit. | Inherit | Yes |
 | `default_max_http2_conns_per_client` | Optional positive integer; blank means unlimited. | Blank | Yes |
 | `default_max_http3_conns_per_client` | Optional positive integer; blank means unlimited. | Blank | Yes |
-| `credentials_file`, `rules_file` | Managed paths inside `/etc/sp`; separate files. Credentials are mandatory outside loopback. | `credentials.toml`, optional `rules.toml` | Yes |
+| `credentials_file`, `rules_file` | Managed paths inside `/etc/st`; separate files. Credentials are mandatory outside loopback. | `credentials.toml`, optional `rules.toml` | Yes |
 | Native outbound | `direct` or `socks5` with address and optional extended authentication. While routing is enabled, the panel owns the SOCKS5 address. | `direct` | Yes |
 
 ### Services and advanced
@@ -90,7 +90,7 @@ The endpoint form groups native settings into four tabs. Every field is validate
 | --- | --- | --- |
 | Built-in outbounds | `direct` (Freedom), `block` (Blackhole) | Always available. |
 | Proxy outbounds | HTTP, SOCKS5, VLESS, VMess, Trojan, Shadowsocks | Transport, TLS, REALITY, and protocol fields are exposed only where Xray supports them. |
-| Sp cascades | Structured endpoint form or native Client TOML | Up to 32 cascades; each starts a local SOCKS5 listener. |
+| St cascades | Structured endpoint form or native Client TOML | Up to 32 cascades; each starts a local SOCKS5 listener. |
 | Rules | Domain, full, regexp, geosite, IP/CIDR, geoip, external geodata, ports | Rules are evaluated in order; the first match wins. |
 | Default outbound | Any configured outbound | Applies when no rule matches. |
 | DNS strategy | `AsIs`, `IPIfNonMatch`, `IPOnDemand` | Used for domain/IP rule evaluation. |
@@ -103,16 +103,16 @@ Applying routing validates the compiled Xray configuration, writes `routing.json
 
 | Area | Surface |
 | --- | --- |
-| Panel setup | Works out of the box with no domain (plain HTTP on server IP) or with managed Caddy HTTPS (`--domain`), external HTTPS proxy (`--external-proxy`), or loopback/SSH (`--local`). Custom port via `--port`. Administrator password generated by the installer. The Sp page offers one-click node creation on the panel hostname/IP or a custom form. |
+| Panel setup | Works out of the box with no domain (plain HTTP on server IP) or with managed Caddy HTTPS (`--domain`), external HTTPS proxy (`--external-proxy`), or loopback/SSH (`--local`). Custom port via `--port`. Administrator password generated by the installer. The St page offers one-click node creation on the panel hostname/IP or a custom form. |
 | Dashboard | Service states, node-readiness checklist, guarded endpoint/Xray restart, resources, 24-hour load and traffic, certificate warnings, clients, and recent activity. |
 | Performance | Settings are cached by file version, service states are batched into one systemctl call, certificate inspection is cached by file version, static assets are cacheable, and managed Caddy responses use zstd/gzip. |
 | Sign-in | Password, optional TOTP, persisted per-address attempt limit, secure cookies in HTTPS mode, CSRF on every state change. |
 | Sessions | 12-hour lifetime, sign out all sessions by rotating the session epoch. |
 | IP allowlist | Addresses or CIDR ranges; the current address must remain allowed. |
-| Activity | Sign-ins and administrative actions in `/var/lib/sp/activity.jsonl` and the panel journal; dashboard shows the newest events. |
+| Activity | Sign-ins and administrative actions in `/var/lib/st/activity.jsonl` and the panel journal; dashboard shows the newest events. |
 | TLS hosts | VPN, health check, speed test, and reverse proxy hosts. Add, edit, delete, upload PEM, validate hostname/key/expiry, view history. |
 | Panel certificates | Managed by Caddy for the panel hostname. Independent from endpoint TLS. |
-| Endpoint certificates | Existing files, uploaded PEM, self-signed, or Let's Encrypt through Certbot on managed Caddy installations. `sp-acme.timer` renews and reloads a validated change. |
+| Endpoint certificates | Existing files, uploaded PEM, self-signed, or Let's Encrypt through Certbot on managed Caddy installations. `st-acme.timer` renews and reloads a validated change. |
 | Monitoring | Dashboard shows host CPU, memory, disk, uptime, network rates, service states, and selectable 1h/24h/7d/30d history from SQLite with 30-day retention. |
 | Logs | Panel, Endpoint, Xray, cascade client, Caddy, ACME, backups, and updates. Search, level filter, time range, download, auto-refresh. |
 | Diagnostics | Services, listeners, binaries, configuration, TLS, DNS, disk space, permissions, and Xray validation with recommendations. |
@@ -131,6 +131,6 @@ Applying routing validates the compiled Xray configuration, writes `routing.json
 | Geodata upload | No | Yes, when routing is active | No |
 | Dashboard restart button | Yes | Yes, only when routing is enabled | No |
 | Panel settings | No | No | Session reissued; path/login changes redirect |
-| sp update | As required by the release | As required by the release | Yes |
+| st update | As required by the release | As required by the release | Yes |
 
-See the pinned [Sp Endpoint settings](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md), [settings source](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/settings.rs), and [metrics handler](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/metrics.rs). For Xray, see [outbounds](https://xtls.github.io/en/config/outbound.html) and [routing](https://xtls.github.io/en/config/routing.html).
+See the pinned [St Endpoint settings](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/CONFIGURATION.md), [settings source](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/settings.rs), and [metrics handler](https://github.com/TrustTunnel/TrustTunnel/blob/v1.3.1/lib/src/metrics.rs). For Xray, see [outbounds](https://xtls.github.io/en/config/outbound.html) and [routing](https://xtls.github.io/en/config/routing.html).

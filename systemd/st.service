@@ -1,0 +1,25 @@
+# Managed by st
+[Unit]
+Description=st St admin panel
+After=network.target
+
+[Service]
+Type=simple
+User=st
+Group=st
+WorkingDirectory=/opt/st
+Environment=ST_STATE=/var/lib/st
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/default/st
+ExecStart=/opt/st/venv/bin/python /opt/st/app.py
+ExecStartPost=/opt/st/venv/bin/python /opt/st/app.py --verify-panel-http
+Restart=on-failure
+RestartSec=3
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/etc/st
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

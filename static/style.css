@@ -799,7 +799,7 @@ body .icon-grid button.active:not(.dashed-action):hover:not(:disabled) {
   .compact-label { width: 40px; min-width: 40px; padding: 0; }
   .compact-label > span { display: none; }
 }
-/* ===== sp shell & components, mapped onto the agentsys design language ===== */
+/* ===== st shell & components, mapped onto the agentsys design language ===== */
 
 /* Light preset (the four theme colours, as in agentsys Settings -> Appearance). */
 [data-theme="light"] {
@@ -819,14 +819,14 @@ body .icon-grid button.active:not(.dashed-action):hover:not(:disabled) {
   --radius-sm: 10px;
 }
 
-/* Aliases used by sp templates. */
+/* Aliases used by st templates. */
 .subtle { color: var(--muted); font-size: 0.92rem; }
 .mono { font-family: var(--mono); font-size: 0.88rem; }
 .code { font-family: var(--mono); font-size: 0.85rem; line-height: 1.6; tab-size: 4; }
 .danger { color: var(--bad); }
 .warn { color: var(--warn); }
 
-/* Reconcile agentsys base defaults with sp markup. */
+/* Reconcile agentsys base defaults with st markup. */
 code { background: var(--field); border-radius: 8px; padding: 0.08em 0.4em; overflow-wrap: anywhere; }
 .stack > * { margin-bottom: 0; }
 .section-head h2 { margin: 0; }
@@ -919,7 +919,7 @@ main > * { min-width: 0; flex-shrink: 0; }
 .status.danger { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
 .status.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
 
-/* Button variants sp uses on top of agentsys base. */
+/* Button variants st uses on top of agentsys base. */
 .quiet { background: transparent; }
 .quiet:hover:not(:disabled) { background: var(--hover); }
 .icon-button { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; flex: none; background: transparent; color: var(--muted); }

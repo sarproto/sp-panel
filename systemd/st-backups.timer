@@ -1,0 +1,10 @@
+# Managed by st
+[Unit]
+Description=Check the st backup schedule every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

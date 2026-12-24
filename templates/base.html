@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}sp{% endblock %} · sp</title>
+  <title>{% block title %}st{% endblock %} · st</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script defer src="{{ url_for('static', filename='panel.js') }}"></script>
@@ -32,11 +32,11 @@
 {% if request.endpoint != 'login' %}
 <aside id="sidebar">
   <div class="sidebar-brand">
-    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"></span>sp</a>
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-mark" aria-hidden="true"></span>st</a>
   </div>
   <nav class="sidebar-top" aria-label="Sections">
     {% for endpoint, label in [
-      ('dashboard','Dashboard'), ('index','Clients'), ('endpoint','Sp'),
+      ('dashboard','Dashboard'), ('index','Clients'), ('endpoint','St'),
       ('tls_hosts','TLS & Certificates'), ('routing','Xray & Routing'), ('logs','Logs'),
       ('diagnostics','Diagnostics'), ('backups','Backups'), ('updates','Updates'),
       ('panel_settings','Settings')] %}

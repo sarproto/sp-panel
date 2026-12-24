@@ -1,0 +1,29 @@
+# Managed by st
+[Unit]
+Description=St Endpoint
+Wants=network-online.target st-router.service
+After=network-online.target st-router.service
+ConditionPathExists=/etc/st/vpn.toml
+ConditionPathExists=/etc/st/hosts.toml
+
+[Service]
+Type=exec
+User=st
+Group=st
+WorkingDirectory=/etc/st
+Environment=ST_STATE=/var/lib/st
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/st/venv/bin/python /opt/st/app.py --run-endpoint
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+UMask=0077
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_RAW
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

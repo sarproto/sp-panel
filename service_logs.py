@@ -6,15 +6,15 @@ from datetime import datetime, timezone
 import backend as b
 
 SOURCES = {
-    "panel": ("sp", "sp.service", None),
-    "endpoint": ("Sp Endpoint", "sp-endpoint.service", None),
-    "router": ("Routing service", "sp-router.service", None),
-    "xray": ("Xray", "sp-router.service", "sp-xray"),
-    "cascade": ("Sp Client", "sp-router.service", "sp-cascade"),
+    "panel": ("st", "st.service", None),
+    "endpoint": ("St Endpoint", "st-endpoint.service", None),
+    "router": ("Routing service", "st-router.service", None),
+    "xray": ("Xray", "st-router.service", "st-xray"),
+    "cascade": ("St Client", "st-router.service", "st-cascade"),
     "caddy": ("Caddy", "caddy.service", None),
-    "acme": ("VPN certificate renewal", "sp-acme.service", None),
-    "backups": ("Scheduled backups", "sp-backups.service", None),
-    "updates": ("Updates", "sp-update.service", None),
+    "acme": ("VPN certificate renewal", "st-acme.service", None),
+    "backups": ("Scheduled backups", "st-backups.service", None),
+    "updates": ("Updates", "st-update.service", None),
 }
 LEVELS = ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Info", "Debug"]
 

@@ -35,4 +35,4 @@ class MonitoringTest(unittest.TestCase):
             rows = service_logs.read_logs("xray", query="OUTBOUND", priority=4, after=2)
         self.assertEqual([(row["level"], row["message"]) for row in rows], [("Warning", "[Warning] Outbound")])
         command.assert_called_once_with(["/usr/bin/sudo", "-n", "/usr/bin/journalctl", "--no-pager", "--output=json",
-                                         "--lines=500", "--unit=sp-router.service", "--identifier=sp-xray"], timeout=10)
+                                         "--lines=500", "--unit=st-router.service", "--identifier=st-xray"], timeout=10)

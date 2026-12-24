@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -e /opt/sp || -e /etc/sp/vpn.toml ]] || systemctl cat sp.service sp-endpoint.service >/dev/null 2>&1; then
+if [[ -e /opt/st || -e /etc/st/vpn.toml ]] || systemctl cat st.service st-endpoint.service >/dev/null 2>&1; then
     echo "Run this HTTPS test on a fresh VM or CI runner." >&2
     exit 1
 fi
@@ -11,7 +11,7 @@ trap 'rm -rf -- "$work"' EXIT
 sudo apt-get update -qq
 sudo apt-get install -y -qq caddy
 sudo bash install.sh --source "$PWD" --external-proxy >"$work/install.log" 2>&1 || {
-    sed '/^sp .* | .* | /d' "$work/install.log" >&2
+    sed '/^st .* | .* | /d' "$work/install.log" >&2
     exit 1
 }
 sudo tee /etc/caddy/Caddyfile >/dev/null <<'CADDY'
@@ -27,7 +27,7 @@ for _ in {1..30}; do
     sleep 1
 done
 sudo cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt >"$work/root.crt"
-sudo cat /root/sp-signin.txt >"$work/signin.txt"
+sudo cat /root/st-signin.txt >"$work/signin.txt"
 python3 - "$work/install.log" "$work/root.crt" "$work/signin.txt" <<'PY'
 import re
 import ssl
@@ -37,10 +37,10 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import HTTPSHandler, HTTPCookieProcessor, ProxyHandler, build_opener
 
-password = re.search(r"^sp /sp \| admin \| (\S+)$", Path(sys.argv[3]).read_text(), re.M)[1]
+password = re.search(r"^st /st \| admin \| (\S+)$", Path(sys.argv[3]).read_text(), re.M)[1]
 context = ssl.create_default_context(cafile=sys.argv[2])
 client = build_opener(ProxyHandler({}), HTTPSHandler(context=context), HTTPCookieProcessor(CookieJar()))
-base = "https://localhost/sp"
+base = "https://localhost/st"
 with client.open(base + "/login", timeout=20) as response:
     page = response.read().decode()
     cookie = response.headers.get("Set-Cookie", "")

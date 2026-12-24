@@ -1,10 +1,10 @@
-name: SP Server Panel
+name: ST Server Panel
 
 on:
   push:
-    paths: ['sp-server-panel/**', '.github/workflows/server-panel.yml']
+    paths: ['st-server-panel/**', '.github/workflows/server-panel.yml']
   pull_request:
-    paths: ['sp-server-panel/**', '.github/workflows/server-panel.yml']
+    paths: ['st-server-panel/**', '.github/workflows/server-panel.yml']
 
 permissions:
   contents: read
@@ -14,22 +14,22 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: sp-server-panel
+        working-directory: st-server-panel
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
         with:
-          go-version-file: sp-server-panel/go.mod
+          go-version-file: st-server-panel/go.mod
           cache: false
       - name: Check and build
         run: |
           test -z "$(gofmt -l .)"
           go vet ./...
           go test -race ./...
-          bash scripts/build-release.sh "$RUNNER_TEMP/sp"
-      - name: Exercise real Sp traffic and revocation
+          bash scripts/build-release.sh "$RUNNER_TEMP/st"
+      - name: Exercise real St traffic and revocation
         run: bash scripts/test-native.sh
       - name: Install and reinstall on systemd
         run: |
@@ -41,14 +41,14 @@ jobs:
             sleep 0.2
           done
           kill -0 "$occupied"
-          sudo bash scripts/install.sh "$RUNNER_TEMP/sp/sp-linux-amd64.tar.xz" >/dev/null
-          port=$(sudo cat /etc/sp-server-panel/port)
+          sudo bash scripts/install.sh "$RUNNER_TEMP/st/st-linux-amd64.tar.xz" >/dev/null
+          port=$(sudo cat /etc/st-server-panel/port)
           test "$port" != 8080
-          curl --fail --silent "http://127.0.0.1:$port/login" | grep -q 'SP Server Panel'
-          systemctl is-active --quiet sp-server-panel.service
-          test "$(systemctl show --value -p User sp-server-panel.service)" = sp-server-panel
-          before=$(sudo sha256sum /var/lib/sp-server-panel/state.json)
-          sudo bash scripts/install.sh "$RUNNER_TEMP/sp/sp-linux-amd64.tar.xz" >/dev/null
-          test "$before" = "$(sudo sha256sum /var/lib/sp-server-panel/state.json)"
+          curl --fail --silent "http://127.0.0.1:$port/login" | grep -q 'ST Server Panel'
+          systemctl is-active --quiet st-server-panel.service
+          test "$(systemctl show --value -p User st-server-panel.service)" = st-server-panel
+          before=$(sudo sha256sum /var/lib/st-server-panel/state.json)
+          sudo bash scripts/install.sh "$RUNNER_TEMP/st/st-linux-amd64.tar.xz" >/dev/null
+          test "$before" = "$(sudo sha256sum /var/lib/st-server-panel/state.json)"
           kill -0 "$occupied"
-          sp version
+          st version

@@ -35,17 +35,17 @@ def compile_routing(spec):
         tag, protocol = outbound.get("tag"), outbound.get("protocol")
         if not isinstance(tag, str) or not re.fullmatch(r"[\w.-]{1,64}", tag, re.ASCII) or tag in outbounds:
             raise ValueError("Outbound names must be unique (A–Z, 0–9, _, ., -).")
-        if protocol == "sp":
+        if protocol == "st":
             if len(cascades) >= 32:
                 raise ValueError("Up to 32 cascades are supported.")
             if "endpoint" in outbound:
                 if not isinstance(outbound["endpoint"], dict):
-                    raise ValueError(f"{tag}: provide a Sp endpoint object.")
+                    raise ValueError(f"{tag}: provide a St endpoint object.")
                 client = tomlkit.document().append("endpoint", outbound["endpoint"])
             else:
                 raw = outbound.get("config")
                 if not isinstance(raw, str):
-                    raise ValueError(f"{tag}: provide Sp connection settings.")
+                    raise ValueError(f"{tag}: provide St connection settings.")
                 client = tomlkit.parse(raw)
                 # An endpoint export and a full CLI configuration use different shapes.
                 if "endpoint" not in client:
@@ -90,7 +90,7 @@ def compile_routing(spec):
         rules.append({**rule, "type": "field"})
     return {
         "log": {"loglevel": "warning"},
-        "inbounds": [{"tag": "sp", "listen": "127.0.0.1",
+        "inbounds": [{"tag": "st", "listen": "127.0.0.1",
                       "port": int(ROUTER_ADDRESS.rsplit(":", 1)[1]), "protocol": "socks",
                       "settings": {"auth": "noauth", "udp": True, "ip": "127.0.0.1"},
                       "sniffing": {"enabled": True, "routeOnly": True,
@@ -135,10 +135,10 @@ def run_router(state, xray, client_binary):
             for port, data in cascades.items():
                 path = work / f"cascade-{port}.toml"
                 path.write_text(data, encoding="utf-8")
-                start(port, "sp-cascade", client_binary, "--config", str(path))
+                start(port, "st-cascade", client_binary, "--config", str(path))
             path = work / "xray.json"
             path.write_text(json.dumps(config), encoding="utf-8")
-            start(int(ROUTER_ADDRESS.rsplit(":", 1)[1]), "sp-xray", xray, "run", "-c", str(path))
+            start(int(ROUTER_ADDRESS.rsplit(":", 1)[1]), "st-xray", xray, "run", "-c", str(path))
             deadline = time.monotonic() + 50
             for port, process in processes.items():
                 wait_listener(port, process, max(0, deadline - time.monotonic()))
@@ -147,7 +147,7 @@ def run_router(state, xray, client_binary):
                     notify.sendto(b"READY=1", "\0" + address[1:] if address.startswith("@") else address)
             while all(process.poll() is None for process in processes.values()):
                 time.sleep(0.5)
-            raise RuntimeError("An Xray or Sp Client process exited.")
+            raise RuntimeError("An Xray or St Client process exited.")
         finally:
             for process in processes.values():
                 if process.poll() is None:
