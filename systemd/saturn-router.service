@@ -1,0 +1,24 @@
+# Managed by saturn
+[Unit]
+Description=saturn Xray routes and Saturn cascades
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=saturn
+Group=saturn
+WorkingDirectory=/opt/saturn
+Environment=SATURN_STATE=/var/lib/saturn
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecCondition=/opt/saturn/venv/bin/python /opt/saturn/app.py --routing-enabled
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/routing.py /var/lib/saturn /opt/saturn/xray/xray /opt/saturn/saturn_client
+TimeoutStartSec=60
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

@@ -1,0 +1,18 @@
+# Managed by saturn
+[Unit]
+Description=Run due saturn backups
+
+[Service]
+Type=oneshot
+User=saturn
+Group=saturn
+WorkingDirectory=/opt/saturn
+Environment=SATURN_STATE=/var/lib/saturn
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/default/saturn
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/app.py --scheduled-backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

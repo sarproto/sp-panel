@@ -29,15 +29,15 @@ jobs:
           bash -n scripts/package.sh
           bash -n scripts/smoke-install.sh
           bash -n scripts/smoke-https.sh
-          bash -n st-server-panel/scripts/build-release.sh
-          bash -n st-server-panel/scripts/install.sh
-          bash -n st-server-panel/scripts/test-native.sh
+          bash -n saturn-server-panel/scripts/build-release.sh
+          bash -n saturn-server-panel/scripts/install.sh
+          bash -n saturn-server-panel/scripts/test-native.sh
           node --check static/panel.js
           node --check static/routing.js
           node --check static/xray-outbound.js
           node --check static/monitoring.js
           node --check static/logs.js
-          node --check st-server-panel/web/panel.js
+          node --check saturn-server-panel/web/panel.js
           git show --format= --check HEAD
   install:
     runs-on: ubuntu-24.04
@@ -48,13 +48,13 @@ jobs:
           persist-credentials: false
       - name: Install browser test dependencies
         run: |
-          python3 -m venv "$RUNNER_TEMP/st-browser"
-          "$RUNNER_TEMP/st-browser/bin/pip" install playwright==1.65.1
-          "$RUNNER_TEMP/st-browser/bin/python" -m playwright install --with-deps chromium
+          python3 -m venv "$RUNNER_TEMP/saturn-browser"
+          "$RUNNER_TEMP/saturn-browser/bin/pip" install playwright==1.65.1
+          "$RUNNER_TEMP/saturn-browser/bin/python" -m playwright install --with-deps chromium
       - run: bash scripts/package.sh
       - run: bash scripts/smoke-install.sh
         env:
-          ST_BROWSER_PYTHON: ${{ runner.temp }}/st-browser/bin/python
+          SATURN_BROWSER_PYTHON: ${{ runner.temp }}/saturn-browser/bin/python
   https-proxy:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

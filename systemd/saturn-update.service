@@ -1,0 +1,9 @@
+# Managed by saturn
+[Unit]
+Description=Install an official saturn release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/saturn --queued-update
+TimeoutStartSec=20min
+UMask=0077

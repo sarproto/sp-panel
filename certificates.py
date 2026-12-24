@@ -1,4 +1,4 @@
-"""Validation and storage for St TLS certificates."""
+"""Validation and storage for Saturn TLS certificates."""
 import re
 import secrets
 import subprocess

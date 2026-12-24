@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ -e /opt/st || -e /etc/st/vpn.toml ]] || systemctl cat st.service st-endpoint.service >/dev/null 2>&1; then
+if [[ -e /opt/saturn || -e /etc/saturn/vpn.toml ]] || systemctl cat saturn.service saturn-endpoint.service >/dev/null 2>&1; then
     echo "Run the installation smoke test on a fresh VM or CI runner." >&2
     exit 1
 fi
@@ -9,50 +9,50 @@ umask 077
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/source"
-(cd dist && sha256sum --check --strict st.tar.xz.sha256)
-tar -xJf dist/st.tar.xz -C "$work/source"
+(cd dist && sha256sum --check --strict saturn.tar.xz.sha256)
+tar -xJf dist/saturn.tar.xz -C "$work/source"
 install_panel() {
     local command
     printf -v command '%q ' sudo bash "$work/source/install.sh" --source "$work/source" "$@"
     # Exercise an interactive terminal while keeping credentials out of the CI log.
     if ! script -eqc "$command" /dev/null </dev/null 2>&1 | tr -d '\r' >"$work/install.log"; then
-        sed '/^st .* | .* | /d' "$work/install.log" >&2
+        sed '/^saturn .* | .* | /d' "$work/install.log" >&2
         return 1
     fi
 }
 smoke() {
     curl --fail --silent --show-error --retry 5 --retry-connrefused \
-        http://127.0.0.1:8080/st/login | grep 'st' >/dev/null
+        http://127.0.0.1:8080/saturn/login | grep 'saturn' >/dev/null
 }
 snapshot() {
-    sudo sha256sum /var/lib/st/panel.json /var/lib/st/routing.json \
-        /var/lib/st/geo/geosite.dat /etc/st/{vpn,hosts,credentials}.toml \
-        /etc/systemd/system/st.service /etc/systemd/system/st-endpoint.service
+    sudo sha256sum /var/lib/saturn/panel.json /var/lib/saturn/routing.json \
+        /var/lib/saturn/geo/geosite.dat /etc/saturn/{vpn,hosts,credentials}.toml \
+        /etc/systemd/system/saturn.service /etc/systemd/system/saturn-endpoint.service
 }
 install_panel
 grep -Fq 'No domain given: installing the panel on port 8080 over HTTP.' "$work/install.log"
-grep -Eq '^ Open in a browser:  http://[0-9a-fA-F.:]+:8080/st/$' "$work/install.log"
-grep -Eq '^ST_BIND=0\.0\.0\.0$' /etc/default/st
-sudo test -s /root/st-signin.txt
-sudo cat /root/st-signin.txt >"$work/signin.txt"
+grep -Eq '^ Open in a browser:  http://[0-9a-fA-F.:]+:8080/saturn/$' "$work/install.log"
+grep -Eq '^SATURN_BIND=0\.0\.0\.0$' /etc/default/saturn
+sudo test -s /root/saturn-signin.txt
+sudo cat /root/saturn-signin.txt >"$work/signin.txt"
 grep -q '^Administrator username: admin$' "$work/install.log"
-grep -Eq '^st /st \| admin \| [A-Za-z0-9_-]+$' "$work/signin.txt"
+grep -Eq '^saturn /saturn \| admin \| [A-Za-z0-9_-]+$' "$work/signin.txt"
 grep -Fq 'Open TCP 8080 in the cloud/host firewall' "$work/install.log"
 smoke
 for config in vpn hosts credentials; do
-    sudo test ! -e "/etc/st/$config.toml"
+    sudo test ! -e "/etc/saturn/$config.toml"
 done
-if systemctl is-active --quiet st-endpoint.service; then
-    echo "St started before web setup." >&2
+if systemctl is-active --quiet saturn-endpoint.service; then
+    echo "Saturn started before web setup." >&2
     exit 1
 fi
-systemctl is-active --quiet st-metrics.timer
-systemctl is-active --quiet st-backups.timer
-sudo systemctl start st-metrics.service
-sudo -u st sudo -n /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=st.service >/dev/null
-sudo -u st mkdir -p /var/lib/st/acme/config/{archive,live}/smoke.example
-printf 'archived certificate\n' | sudo -u st tee /var/lib/st/acme/config/archive/smoke.example/fullchain1.pem >/dev/null
-sudo -u st ln -s ../../archive/smoke.example/fullchain1.pem /var/lib/st/acme/config/live/smoke.example/fullchain.pem
+systemctl is-active --quiet saturn-metrics.timer
+systemctl is-active --quiet saturn-backups.timer
+sudo systemctl start saturn-metrics.service
+sudo -u saturn sudo -n /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn.service >/dev/null
+sudo -u saturn mkdir -p /var/lib/saturn/acme/config/{archive,live}/smoke.example
+printf 'archived certificate\n' | sudo -u saturn tee /var/lib/saturn/acme/config/archive/smoke.example/fullchain1.pem >/dev/null
+sudo -u saturn ln -s ../../archive/smoke.example/fullchain1.pem /var/lib/saturn/acme/config/live/smoke.example/fullchain.pem
 python3 - "$work/install.log" "$work/signin.txt" <<'PY'
 import base64
 import hashlib
@@ -75,10 +75,10 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
-password = re.search(r"^st /st \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
+password = re.search(r"^saturn /saturn \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
 cookies = CookieJar()
 client = build_opener(HTTPCookieProcessor(cookies))
-base = "http://127.0.0.1:8080/st"
+base = "http://127.0.0.1:8080/saturn"
 
 def get(path):
     return client.open(base + path, timeout=15).read().decode()
@@ -88,23 +88,23 @@ def submit(route, page, **fields):
     return client.open(base + route, urlencode(fields, doseq=True).encode(), timeout=45).read().decode()
 
 def new_archive(before, after):
-    pattern = r'name="name" value="(st-[^"]+\.zip)"'
+    pattern = r'name="name" value="(saturn-[^"]+\.zip)"'
     created = set(re.findall(pattern, after)) - set(re.findall(pattern, before))
     assert len(created) == 1, "Expected exactly one new backup"
     return created.pop()
 
 submit("/login", get("/login"), username="admin", password=password)
 assert "Not configured" in get("/")
-assert "St Endpoint" in get("/updates")
+assert "Saturn Endpoint" in get("/updates")
 assert "The systemd updater is unavailable" not in get("/updates")
 assert 'data-chart="usage"' in get("/")
 assert "The service journal is unavailable" not in get("/logs")
 assert re.search(r"Accepting connections on (0\.0\.0\.0|127\.0\.0\.1):8080\.", submit("/diagnostics", get("/diagnostics")))
 server = get("/endpoint")
-assert "Set up St" in server
+assert "Set up Saturn" in server
 assert "Create node for 127.0.0.1:443" in server
 page = submit("/setup", server, hostname="smoke.example", bind="127.0.0.1", port="17443", username="smoke")
-assert "St is running." in page, "Panel setup failed"
+assert "Saturn is running." in page, "Panel setup failed"
 cookie_header = "; ".join(f"{cookie.name}={cookie.value}" for cookie in cookies)
 
 def concurrent_read(item):
@@ -124,12 +124,12 @@ assert endpoint["hostname"] == "smoke.example"
 assert endpoint["username"] == "smoke" and endpoint["password"]
 assert endpoint.get("skip_verification", False) is False
 assert "-----BEGIN CERTIFICATE-----" in endpoint["certificate"]
-assert "Set up St" not in get("/endpoint")
+assert "Set up Saturn" not in get("/endpoint")
 assert "Not configured" not in get("/")
 routing_page = get("/routing")
 csrf = re.search(r'name="csrf" value="([^\"]+)"', routing_page)[1]
-geo_data = b"st custom geodata smoke test"
-boundary = "st-smoke-boundary"
+geo_data = b"saturn custom geodata smoke test"
+boundary = "saturn-smoke-boundary"
 parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
          for key, value in (("csrf", csrf), ("sha256", hashlib.sha256(geo_data).hexdigest()))]
 parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="data"; filename="smoke.dat"\r\n'
@@ -145,11 +145,11 @@ before_backup = get("/backups")
 geo_backup = submit("/backups", before_backup, operation="create", component="geo")
 assert "Backup created." in geo_backup
 geo_archive = new_archive(before_backup, geo_backup)
-geo_path = "/var/lib/st/geo/smoke.dat"
-subprocess.run(["sudo", "-u", "st", "tee", geo_path], input=b"changed", stdout=subprocess.DEVNULL, check=True)
+geo_path = "/var/lib/saturn/geo/smoke.dat"
+subprocess.run(["sudo", "-u", "saturn", "tee", geo_path], input=b"changed", stdout=subprocess.DEVNULL, check=True)
 assert "Backup restored." in submit("/backups", geo_backup, operation="restore", name=geo_archive,
                                    current_password=password)
-assert subprocess.check_output(["sudo", "-u", "st", "cat", geo_path]) == geo_data
+assert subprocess.check_output(["sudo", "-u", "saturn", "cat", geo_path]) == geo_data
 assert "Enter your current administrator password." in submit("/backups", get("/backups"), operation="delete",
                                                                name=geo_archive, current_password="wrong")
 assert "Backup deleted." in submit("/backups", get("/backups"), operation="delete", name=geo_archive,
@@ -157,8 +157,8 @@ assert "Backup deleted." in submit("/backups", get("/backups"), operation="delet
 before_backup = get("/backups")
 backup = submit("/backups", before_backup, operation="create", component=["endpoint", "clients"])
 assert "Backup created." in backup
-cert = "/var/lib/st/acme/config/live/smoke.example/fullchain.pem"
-subprocess.run(["sudo", "-u", "st", "tee", cert], input=b"changed certificate\n", stdout=subprocess.DEVNULL, check=True)
+cert = "/var/lib/saturn/acme/config/live/smoke.example/fullchain.pem"
+subprocess.run(["sudo", "-u", "saturn", "tee", cert], input=b"changed certificate\n", stdout=subprocess.DEVNULL, check=True)
 archive = new_archive(before_backup, backup)
 assert "Backup integrity verified." in submit("/backups", backup, operation="verify", name=archive)
 with client.open(f"{base}/backups/{archive}", timeout=15) as download:
@@ -172,8 +172,8 @@ page = submit("/backups", get("/backups"), operation="restore", name=archive, cu
 assert "Enter your current administrator password." in page
 page = submit("/backups", page, operation="restore", name=archive, current_password=password)
 assert "Backup restored." in page
-assert subprocess.check_output(["sudo", "-u", "st", "cat", cert]) == b"archived certificate\n"
-subprocess.run(["sudo", "-u", "st", "test", "-L", cert], check=True)
+assert subprocess.check_output(["sudo", "-u", "saturn", "cat", cert]) == b"archived certificate\n"
+subprocess.run(["sudo", "-u", "saturn", "test", "-L", cert], check=True)
 assert new_password not in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="toml")
 assert "tt://?" in submit("/export", page, username="smoke", address="127.0.0.1:17443", format="deeplink")
 endpoint = get("/endpoint")
@@ -199,13 +199,13 @@ routing_spec = {"enabled": True, "domainStrategy": "IPIfNonMatch", "default": "b
                           {"outboundTag": "direct", "ip": ["geoip:private"]}]}
 assert "Routing settings saved." in submit("/routing", routing_page, operation="apply", revision=routing_revision,
                                            spec=json.dumps(routing_spec))
-subprocess.run(["systemctl", "is-active", "--quiet", "st-router.service"], check=True)
+subprocess.run(["systemctl", "is-active", "--quiet", "saturn-router.service"], check=True)
 
 class TestOrigin(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"st-smoke-ok")
+        self.wfile.write(b"saturn-smoke-ok")
 
     def log_message(self, *args):
         pass
@@ -220,13 +220,13 @@ def wait_listener(port, process):
     deadline = time.monotonic() + 20
     while True:
         if process.poll() is not None:
-            raise AssertionError("St process exited before its listener was ready")
+            raise AssertionError("Saturn process exited before its listener was ready")
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=1):
                 return
         except OSError:
             if time.monotonic() >= deadline:
-                raise AssertionError("St listener did not start")
+                raise AssertionError("Saturn listener did not start")
             time.sleep(0.2)
 
 def stop(process):
@@ -242,14 +242,14 @@ def exercise_vpn():
     with http.server.HTTPServer(("127.0.0.1", 0), TestOrigin) as origin:
         thread = threading.Thread(target=origin.serve_forever, daemon=True)
         thread.start()
-        process = subprocess.Popen(["/opt/st/st_client", "--config", str(config_file)],
+        process = subprocess.Popen(["/opt/saturn/saturn_client", "--config", str(config_file)],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             wait_listener(socks_port, process)
             body = subprocess.check_output(["curl", "--fail", "--silent", "--show-error", "--max-time", "15",
                                             "--noproxy", "", "--socks5-hostname", f"127.0.0.1:{socks_port}",
                                             f"http://127.0.0.1:{origin.server_port}/"])
-            assert body == b"st-smoke-ok", "VPN did not deliver traffic to the test origin"
+            assert body == b"saturn-smoke-ok", "VPN did not deliver traffic to the test origin"
         finally:
             stop(process)
             origin.shutdown()
@@ -259,7 +259,7 @@ exercise_vpn()
 with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).parent, prefix="cascade-") as directory:
     root = Path(directory)
     for filename in ("endpoint-cert.pem", "endpoint-key.pem"):
-        (root / filename).write_bytes(subprocess.check_output(["sudo", "-u", "st", "cat", "/etc/st/" + filename]))
+        (root / filename).write_bytes(subprocess.check_output(["sudo", "-u", "saturn", "cat", "/etc/saturn/" + filename]))
     remote = tomllib.loads(config_text)
     (root / "credentials.toml").write_text(
         f'[[client]]\nusername = {json.dumps(remote["username"])}\npassword = {json.dumps(remote["password"])}\n')
@@ -272,13 +272,13 @@ with tempfile.TemporaryDirectory(dir=Path(sys.argv[1]).parent, prefix="cascade-"
     (root / "vpn.toml").write_text(
         f'listen_address = "127.0.0.1:{remote_port}"\ncredentials_file = {json.dumps(str(root / "credentials.toml"))}\n'
         'allow_private_network_connections = true\n[listen_protocols.http2]\n')
-    upstream = subprocess.Popen(["/opt/st/st_endpoint", str(root / "vpn.toml"), str(root / "hosts.toml")],
+    upstream = subprocess.Popen(["/opt/saturn/saturn_endpoint", str(root / "vpn.toml"), str(root / "hosts.toml")],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wait_listener(remote_port, upstream)
         remote["addresses"] = [f"127.0.0.1:{remote_port}"]
         routing_spec = {"enabled": True, "domainStrategy": "IPIfNonMatch", "default": "cascade",
-                        "outbounds": [{"tag": "cascade", "protocol": "st", "endpoint": remote}], "rules": []}
+                        "outbounds": [{"tag": "cascade", "protocol": "saturn", "endpoint": remote}], "rules": []}
         routing_page = get("/routing")
         routing_revision = re.search(r'name="revision" value="([^\"]+)"', routing_page)[1]
         assert "Routing settings saved." in submit("/routing", routing_page, operation="apply", revision=routing_revision,
@@ -313,7 +313,7 @@ rules["candidate"] = re.search(r'name="candidate" value="([^"]+)"', preview)[1]
 assert "Connection filters applied." in submit("/filters", preview, operation="apply", **rules)
 assert "Backup schedule saved." in submit("/backups", page, operation="schedule", interval="daily", component="panel")
 settings = get("/settings")
-assert "Panel settings saved." in submit("/settings", settings, username="admin", path="/st",
+assert "Panel settings saved." in submit("/settings", settings, username="admin", path="/saturn",
                                       current_password=password, ip_allowlist="127.0.0.1")
 setup = submit("/mfa", get("/settings"), operation="begin", current_password=password)
 key = base64.b32decode(re.search(r'<code>([A-Z2-7]{32})</code>', setup)[1])
@@ -340,28 +340,28 @@ disabled = submit("/mfa", get("/settings"), operation="disable", current_passwor
 assert "Set up authenticator" in disabled
 assert "Audit: authenticator enabled" in get("/logs?source=panel&q=Audit%3A")
 PY
-if [[ -n ${ST_BROWSER_PYTHON:-} ]]; then
-    "$ST_BROWSER_PYTHON" scripts/smoke-browser.py "$work/install.log" "$work/signin.txt"
+if [[ -n ${SATURN_BROWSER_PYTHON:-} ]]; then
+    "$SATURN_BROWSER_PYTHON" scripts/smoke-browser.py "$work/install.log" "$work/signin.txt"
 fi
-sudo -u st sed -i -E 's/("next": )"[^"]+"/\1"2000-01-01T00:00:00+00:00"/' /var/lib/st/backup-schedule.json
-sudo systemctl start st-backups.service
-sudo grep -Fq -- '-auto.zip' /var/lib/st/backup-schedule.json
-sudo systemctl is-active --quiet st-endpoint.service
-printf '20.01.01\n' | sudo -u st tee /var/lib/st/update-request >/dev/null
-sudo -u st sudo -n /usr/bin/systemctl start --no-block st-update.service
+sudo -u saturn sed -i -E 's/("next": )"[^"]+"/\1"2000-01-01T00:00:00+00:00"/' /var/lib/saturn/backup-schedule.json
+sudo systemctl start saturn-backups.service
+sudo grep -Fq -- '-auto.zip' /var/lib/saturn/backup-schedule.json
+sudo systemctl is-active --quiet saturn-endpoint.service
+printf '20.01.01\n' | sudo -u saturn tee /var/lib/saturn/update-request >/dev/null
+sudo -u saturn sudo -n /usr/bin/systemctl start --no-block saturn-update.service
 for _ in {1..20}; do
-    if systemctl is-failed --quiet st-update.service; then break; fi
+    if systemctl is-failed --quiet saturn-update.service; then break; fi
     sleep 0.25
 done
-systemctl is-failed --quiet st-update.service
-sudo -u st sudo -n /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=st-update.service \
+systemctl is-failed --quiet saturn-update.service
+sudo -u saturn sudo -n /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-update.service \
     | grep -F 'The requested release is already installed or older.' >/dev/null
-sudo -u st rm -f /var/lib/st/update-request
-sudo systemctl reset-failed st-update.service
+sudo -u saturn rm -f /var/lib/saturn/update-request
+sudo systemctl reset-failed saturn-update.service
 for config in vpn hosts credentials; do
-    sudo test -s "/etc/st/$config.toml"
+    sudo test -s "/etc/saturn/$config.toml"
 done
-sudo -u st tee /var/lib/st/routing.json >/dev/null <<'JSON'
+sudo -u saturn tee /var/lib/saturn/routing.json >/dev/null <<'JSON'
 {"enabled":false,"domainStrategy":"IPIfNonMatch","default":"direct","outbounds":[],"rules":[]}
 JSON
 snapshot >"$work/before"
@@ -372,21 +372,21 @@ printf -v broken_version '%s.%02d' "${version%.*}" $((10#$patch_version + 2))
 echo "$next_version" >"$work/source/VERSION"
 install_panel
 grep -Eq '^Configuration backup: st-.+\.zip$' "$work/install.log"
-test "$(st version)" = "$next_version"
+test "$(saturn version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet st-endpoint.service
+sudo systemctl is-active --quiet saturn-endpoint.service
 snapshot | diff - "$work/before"
 
 # A live process serving a broken sign-in page must still trigger rollback.
 sed -i '/{{ token() }}/d' "$work/source/templates/login.html"
-sed -i 's/^Description=.*/Description=st test candidate/' "$work/source/systemd/st.service"
+sed -i 's/^Description=.*/Description=saturn test candidate/' "$work/source/systemd/saturn.service"
 echo "$broken_version" >"$work/source/VERSION"
 if install_panel; then
     echo "Invalid upgrade unexpectedly succeeded." >&2
     exit 1
 fi
 grep -q 'Restoring previous installation' "$work/install.log"
-test "$(st version)" = "$next_version"
+test "$(saturn version)" = "$next_version"
 smoke
-sudo systemctl is-active --quiet st-endpoint.service
+sudo systemctl is-active --quiet saturn-endpoint.service
 snapshot | diff - "$work/before"

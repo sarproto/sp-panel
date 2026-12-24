@@ -1,0 +1,25 @@
+# Managed by saturn
+[Unit]
+Description=Saturn admin panel
+After=network.target
+
+[Service]
+Type=simple
+User=saturn
+Group=saturn
+WorkingDirectory=/opt/saturn
+Environment=SATURN_STATE=/var/lib/saturn
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/default/saturn
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/app.py
+ExecStartPost=/opt/saturn/venv/bin/python /opt/saturn/app.py --verify-panel-http
+Restart=on-failure
+RestartSec=3
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/etc/saturn
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

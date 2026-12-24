@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repository=https://github.com/sartun-vpn/st-panel
-panel=/opt/st
-endpoint=/opt/st/st_endpoint
+repository=https://github.com/saturn-vpn/saturn-panel
+panel=/opt/saturn
+endpoint=/opt/saturn/saturn_endpoint
 units=/etc/systemd/system
-sudoers=/etc/sudoers.d/st
-launcher=/usr/local/bin/st
-managed_units=(st.service st-endpoint.service st-router.service)
-support_units=(st-acme.service st-acme.timer st-metrics.service st-metrics.timer st-backups.service st-backups.timer st-update.service)
+sudoers=/etc/sudoers.d/saturn
+launcher=/usr/local/bin/saturn
+managed_units=(saturn.service saturn-endpoint.service saturn-router.service)
+support_units=(saturn-acme.service saturn-acme.timer saturn-metrics.service saturn-metrics.timer saturn-backups.service saturn-backups.timer saturn-update.service)
 endpoint_tag=v1.3.1
 client_tag=v1.3.0
 xray_tag=v26.11.9
@@ -26,10 +26,10 @@ EOF
 
 start_queued_update() {
     local version installed
-    version=$(runuser -u st -- /usr/bin/python3 -I -c '
+    version=$(runuser -u saturn -- /usr/bin/python3 -I -c '
 import os, stat, sys
 
-with os.fdopen(os.open("/var/lib/st/update-request", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as request:
+with os.fdopen(os.open("/var/lib/saturn/update-request", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as request:
     if not stat.S_ISREG(os.fstat(request.fileno()).st_mode):
         sys.exit("Skip an invalid update request file.")
     version = request.read(65)
@@ -83,7 +83,7 @@ public_ip() {
 }
 
 start_panel_https() {
-    local domain=$1 port=$2 panel_path=${3:-/st}
+    local domain=$1 port=$2 panel_path=${3:-/saturn}
     cat >/etc/caddy/Caddyfile <<EOF
 $domain {
     encode zstd gzip
@@ -103,7 +103,7 @@ EOF
     caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
     systemctl enable caddy.service
     systemctl restart caddy.service
-    systemctl enable --now st-acme.timer
+    systemctl enable --now saturn-acme.timer
     if ! curl -fsS --retry 12 --retry-all-errors --retry-delay 5 --max-time 5 \
         --resolve "$domain:443:127.0.0.1" "https://$domain${panel_path}/login" -o /dev/null; then
         echo "Panel is installed, but HTTPS verification failed. Check DNS, ports 80/443, and journalctl -u caddy." >&2
@@ -131,17 +131,17 @@ fetch_release() (
     fi
     work=$(mktemp -d)
     trap 'rm -rf -- "$work"' EXIT
-    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/st.tar.xz" -o "$work/st.tar.xz"
-    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/st.tar.xz.sha256" -o "$work/st.tar.xz.sha256"
-    read -r digest filename extra < "$work/st.tar.xz.sha256"
+    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/saturn.tar.xz" -o "$work/saturn.tar.xz"
+    curl -fLSs --retry 3 --retry-all-errors --connect-timeout 20 "$base/saturn.tar.xz.sha256" -o "$work/saturn.tar.xz.sha256"
+    read -r digest filename extra < "$work/saturn.tar.xz.sha256"
     filename=${filename#\*}
-    if [[ ! $digest =~ ^[a-f0-9]{64}$ || $filename != st.tar.xz || -n $extra ]]; then
+    if [[ ! $digest =~ ^[a-f0-9]{64}$ || $filename != saturn.tar.xz || -n $extra ]]; then
         echo "Invalid release checksum." >&2
         exit 1
     fi
-    printf '%s *%s\n' "$digest" "$work/st.tar.xz" | sha256sum --check --status
+    printf '%s *%s\n' "$digest" "$work/saturn.tar.xz" | sha256sum --check --status
     mkdir "$work/source"
-    tar -xJf "$work/st.tar.xz" -C "$work/source"
+    tar -xJf "$work/saturn.tar.xz" -C "$work/source"
     if [[ $version != latest && "$(cat "$work/source/VERSION")" != "$version" ]]; then
         echo "Release asset version mismatch." >&2
         exit 1
@@ -157,7 +157,7 @@ download() {
 
 seed_geofile() {
     # shellcheck disable=SC2016
-    runuser -u st -- bash -c '
+    runuser -u saturn -- bash -c '
         set -e
         umask 077
         target=$1
@@ -222,7 +222,7 @@ backup_before_update() (
     chmod 0755 "$snapshot_tool"
     install -m 0644 "$source_dir/"{auth,backend,backups,certificates,routing}.py "$snapshot_tool/"
     cd "$snapshot_tool"
-    runuser -u st -- env ST_STATE="$state" "$panel/venv/bin/python" -c '
+    runuser -u saturn -- env SATURN_STATE="$state" "$panel/venv/bin/python" -c '
 import sys
 import backend
 import backups
@@ -244,7 +244,7 @@ finish_update() {
             journalctl -u "$unit" -n 8 --no-pager >&2 || true
         done
         if ! restore_install "$backup" "$@"; then
-            recovery=$(mktemp -d /var/tmp/st-recovery.XXXXXX)
+            recovery=$(mktemp -d /var/tmp/saturn-recovery.XXXXXX)
             cp -a -- "$backup"/. "$recovery"
             echo "Automatic recovery failed. Backup: $recovery" >&2
         fi
@@ -257,7 +257,7 @@ main() {
     local domain='' access='' adding_https=0 panel_port=8080 port_set=0
     local -a packages=(ca-certificates curl iproute2 openssl python3 python3-venv sudo unzip util-linux xz-utils)
     local architecture xray_arch endpoint_sha client_sha xray_sha
-    local config=/etc/st state=/var/lib/st
+    local config=/etc/saturn state=/var/lib/saturn
     local -a forwarded=() active=()
     local unit file directory credentials bind port recovery
     if [[ $# == 1 && $1 == --release-info ]]; then
@@ -270,23 +270,23 @@ main() {
         return
     fi
     if [[ ${1:-} == version || ( $# == 1 && ${1:-} == --version ) ]]; then
-        if [[ -r $panel/VERSION ]]; then cat "$panel/VERSION"; else echo "st version unavailable." >&2; return 1; fi
+        if [[ -r $panel/VERSION ]]; then cat "$panel/VERSION"; else echo "saturn version unavailable." >&2; return 1; fi
         return
     fi
     if [[ ${1:-} == info || ( $# == 1 && ${1:-} == --info ) ]]; then
-        if [[ ! -r $panel/VERSION ]]; then echo "st is not installed." >&2; return 1; fi
+        if [[ ! -r $panel/VERSION ]]; then echo "saturn is not installed." >&2; return 1; fi
         local panel_path caddy_host scheme=http
-        bind=$(sed -n 's/^ST_BIND=//p' /etc/default/st 2>/dev/null | tail -n 1) || true
-        port=$(sed -n 's/^ST_PORT=//p' /etc/default/st 2>/dev/null | tail -n 1) || true
-        panel_path=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("path", "/st"))' "$state/panel.json" 2>/dev/null || echo "/st")
+        bind=$(sed -n 's/^SATURN_BIND=//p' /etc/default/saturn 2>/dev/null | tail -n 1) || true
+        port=$(sed -n 's/^SATURN_PORT=//p' /etc/default/saturn 2>/dev/null | tail -n 1) || true
+        panel_path=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("path", "/saturn"))' "$state/panel.json" 2>/dev/null || echo "/saturn")
         caddy_host=$(awk 'NR==1 && $2 == "{" && $1 !~ /^http:/ {print $1}' /etc/caddy/Caddyfile 2>/dev/null || true)
         bind=${bind:-0.0.0.0}
         port=${port:-8080}
-        echo "st $(cat "$panel/VERSION")"
+        echo "saturn $(cat "$panel/VERSION")"
         if [[ -n $caddy_host ]]; then
             echo "Panel: https://${caddy_host}${panel_path}/"
         elif [[ $bind == 127.0.0.1 || $bind == ::1 ]]; then
-            if [[ -f /etc/systemd/system/st.service.d/10-https.conf ]]; then scheme=https; fi
+            if [[ -f /etc/systemd/system/saturn.service.d/10-https.conf ]]; then scheme=https; fi
             echo "Panel: ${scheme}://127.0.0.1:$port${panel_path}/"
             echo "SSH tunnel: ssh -L $port:127.0.0.1:$port USER@SERVER"
         elif [[ $bind == 0.0.0.0 || $bind == :: ]]; then
@@ -295,8 +295,8 @@ main() {
         else
             echo "Panel: http://$bind:$port${panel_path}/"
         fi
-        if [[ -r /root/st-signin.txt ]]; then
-            echo "Credentials: sudo cat /root/st-signin.txt"
+        if [[ -r /root/saturn-signin.txt ]]; then
+            echo "Credentials: sudo cat /root/saturn-signin.txt"
         fi
         return
     fi
@@ -306,40 +306,40 @@ main() {
         if [[ -n ${2:-} ]]; then
             recovery=$2
         else
-            recovery=$(ls -dt /var/tmp/st-recovery.* 2>/dev/null | head -n 1) || true
+            recovery=$(ls -dt /var/tmp/saturn-recovery.* 2>/dev/null | head -n 1) || true
         fi
         if [[ -z $recovery || ! -d $recovery/panel ]]; then
             echo "No recovery backup found. Pass the directory printed in the update log." >&2
             return 1
         fi
-        systemctl stop st.service st-router.service st-endpoint.service 2>/dev/null || true
+        systemctl stop saturn.service saturn-router.service saturn-endpoint.service 2>/dev/null || true
         rm -rf -- "$panel.rejected"
         mv -- "$panel" "$panel.rejected" 2>/dev/null || true
         cp -a -- "$recovery/panel" "$panel"
         if [[ -d $recovery/etc/systemd/system ]]; then
             cp -a -- "$recovery/etc/systemd/system/." /etc/systemd/system/
         fi
-        if [[ -f $recovery/etc/sudoers.d/st ]]; then
-            install -m 0440 -- "$recovery/etc/sudoers.d/st" /etc/sudoers.d/st
+        if [[ -f $recovery/etc/sudoers.d/saturn ]]; then
+            install -m 0440 -- "$recovery/etc/sudoers.d/saturn" /etc/sudoers.d/saturn
         fi
-        if [[ -f $recovery/opt/st/st_endpoint ]]; then
-            install -m 0755 -- "$recovery/opt/st/st_endpoint" "$endpoint"
+        if [[ -f $recovery/opt/saturn/saturn_endpoint ]]; then
+            install -m 0755 -- "$recovery/opt/saturn/saturn_endpoint" "$endpoint"
         fi
         systemctl daemon-reload
         local recovered_ok=1
-        if ! systemctl start st.service || ! wait_service st.service; then
+        if ! systemctl start saturn.service || ! wait_service saturn.service; then
             recovered_ok=0
         fi
-        if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]] && systemctl is-enabled --quiet st-endpoint.service 2>/dev/null; then
-            systemctl start st-endpoint.service && wait_service st-endpoint.service || echo "Warning: st-endpoint.service did not restart." >&2
+        if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]] && systemctl is-enabled --quiet saturn-endpoint.service 2>/dev/null; then
+            systemctl start saturn-endpoint.service && wait_service saturn-endpoint.service || echo "Warning: saturn-endpoint.service did not restart." >&2
         fi
-        if systemctl is-enabled --quiet st-router.service 2>/dev/null; then
-            systemctl start st-router.service && wait_service st-router.service || echo "Warning: st-router.service did not restart." >&2
+        if systemctl is-enabled --quiet saturn-router.service 2>/dev/null; then
+            systemctl start saturn-router.service && wait_service saturn-router.service || echo "Warning: saturn-router.service did not restart." >&2
         fi
         if (( recovered_ok )); then
-            echo "Recovered st $(cat "$panel/VERSION" 2>/dev/null || true). Open it with: sudo st info"
+            echo "Recovered saturn $(cat "$panel/VERSION" 2>/dev/null || true). Open it with: sudo saturn info"
         else
-            echo "Files restored, but the panel did not start. Check: journalctl -u st.service" >&2
+            echo "Files restored, but the panel did not start. Check: journalctl -u saturn.service" >&2
             return 1
         fi
         return
@@ -354,7 +354,7 @@ main() {
             --local) access=local; forwarded+=(--local) ;;
             --external-proxy) access=external; forwarded+=(--external-proxy) ;;
             --newer-only) newer_only=1; forwarded+=(--newer-only) ;;
-            *) echo "Usage: st [info|version|update|recover [DIR]] [--version YY.MM.DD | --source DIR] [--domain HOST | --local | --external-proxy] [--port PORT]" >&2; return 2 ;;
+            *) echo "Usage: saturn [info|version|update|recover [DIR]] [--version YY.MM.DD | --source DIR] [--domain HOST | --local | --external-proxy] [--port PORT]" >&2; return 2 ;;
         esac
         shift
     done
@@ -369,12 +369,12 @@ main() {
     fi
     if [[ $version != latest ]]; then echo "Choose --version or --source." >&2; return 2; fi
     exec 9>/run/lock/st-install.lock
-    flock -n 9 || { echo "Another st installation is in progress." >&2; return 1; }
+    flock -n 9 || { echo "Another saturn installation is in progress." >&2; return 1; }
     target=$(cat "$source_dir/VERSION")
     [[ $target =~ ^$version_re$ ]] || {
         echo "Invalid VERSION file." >&2; return 1;
     }
-    echo "Installing st $target (web panel and St tools)."
+    echo "Installing saturn $target (web panel and Saturn tools)."
     if [[ -f $state/panel.json && -f $panel/app.py && -x $panel/venv/bin/python ]]; then
         updating=1
         if [[ -f $panel/VERSION ]]; then
@@ -390,7 +390,7 @@ main() {
         fi
     fi
     if (( newer_only && ! updating )); then
-        echo "An existing st installation is required." >&2
+        echo "An existing saturn installation is required." >&2
         return 1
     fi
     if [[ ! $panel_port =~ ^[1-9][0-9]{0,4}$ ]] || (( 10#$panel_port < 1024 || 10#$panel_port > 65535 )); then
@@ -398,7 +398,7 @@ main() {
         return 2
     fi
     if (( updating && port_set )); then
-        echo "Updates keep the existing panel port. Change ST_PORT in /etc/default/st and the proxy configuration instead." >&2
+        echo "Updates keep the existing panel port. Change SATURN_PORT in /etc/default/saturn and the proxy configuration instead." >&2
         return 2
     fi
     if [[ -n $domain && -n $access ]]; then
@@ -424,15 +424,15 @@ main() {
         echo "An unmanaged $launcher already exists." >&2
         return 1
     fi
-    for unit in st.service st-endpoint.service; do
+    for unit in saturn.service saturn-endpoint.service; do
         if systemctl cat "$unit" >/dev/null 2>&1 \
-            && ! grep -Fxq '# Managed by st' "$units/$unit" 2>/dev/null; then
+            && ! grep -Fxq '# Managed by saturn' "$units/$unit" 2>/dev/null; then
             echo "An existing unmanaged $unit was found. See the migration notes." >&2
             return 1
         fi
     done
     if (( ! updating )) && [[ ! -f "$config/vpn.toml" || ! -f "$config/hosts.toml" ]]; then
-        echo "You will configure St in the web panel after signing in."
+        echo "You will configure Saturn in the web panel after signing in."
     fi
     architecture=$(uname -m)
     case "$architecture" in
@@ -486,25 +486,25 @@ main() {
                 (cd / && cp -a --parents -- "${file#/}" "$backup")
             fi
         done
-        for unit in st-router.service st.service st-endpoint.service; do
+        for unit in saturn-router.service saturn.service saturn-endpoint.service; do
             if systemctl is-active --quiet "$unit"; then active+=("$unit"); fi
         done
         trap 'finish_update "$?" "$backup" "${active[@]}"' EXIT
         trap 'exit 130' INT
         trap 'exit 143' TERM
     fi
-    id st >/dev/null 2>&1 || useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin st
+    id saturn >/dev/null 2>&1 || useradd --system --user-group --home-dir "$state" --shell /usr/sbin/nologin saturn
     for directory in "$state" "$config"; do
         if [[ -L $directory ]]; then
             echo "Expected a regular directory at $directory." >&2
             exit 1
         fi
-        if [[ ! -d $directory ]]; then install -d -m 0750 -o st -g st "$directory"; fi
+        if [[ ! -d $directory ]]; then install -d -m 0750 -o saturn -g saturn "$directory"; fi
     done
-    runuser -u st -- mkdir -m 0750 -p -- "$state/geo"
+    runuser -u saturn -- mkdir -m 0750 -p -- "$state/geo"
     install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static"
     install -m 0755 "$(find "$work/endpoint" -type f -name trusttunnel_endpoint -print -quit)" "$endpoint"
-    install -m 0755 "$(find "$work/client" -type f -name trusttunnel_client -print -quit)" "$panel/st_client"
+    install -m 0755 "$(find "$work/client" -type f -name trusttunnel_client -print -quit)" "$panel/saturn_client"
     install -m 0755 "$work/xray/xray" "$panel/xray/xray"
     for file in geoip.dat geosite.dat; do
         seed_geofile "$state/geo/$file" "$work/xray/$file"
@@ -519,13 +519,13 @@ main() {
     chmod -R a+rX "$panel/venv"
     install -m 0644 "$source_dir"/systemd/*.service "$units/"
     install -m 0644 "$source_dir"/systemd/*.timer "$units/"
-    install -m 0440 "$source_dir/systemd/st.sudoers" /etc/sudoers.d/st
-    visudo -cf /etc/sudoers.d/st
+    install -m 0440 "$source_dir/systemd/saturn.sudoers" /etc/sudoers.d/saturn
+    visudo -cf /etc/sudoers.d/saturn
     if (( adding_https )); then
-        install -d -m 0755 "$units/st.service.d"
-        printf '[Service]\nEnvironment=ST_REQUIRE_HTTPS=1\n' >"$units/st.service.d/10-https.conf"
+        install -d -m 0755 "$units/saturn.service.d"
+        printf '[Service]\nEnvironment=SATURN_REQUIRE_HTTPS=1\n' >"$units/saturn.service.d/10-https.conf"
         if [[ -n $domain ]]; then
-            printf 'Environment=ST_ACME=1\n' >>"$units/st.service.d/10-https.conf"
+            printf 'Environment=SATURN_ACME=1\n' >>"$units/saturn.service.d/10-https.conf"
         fi
     fi
     systemctl daemon-reload
@@ -533,57 +533,57 @@ main() {
     if (( ! updating )); then
         bind_address=0.0.0.0
         [[ $access == ip ]] || bind_address=127.0.0.1
-        touch /etc/default/st
+        touch /etc/default/saturn
         awk -v port="$panel_port" -v bind="$bind_address" \
-            '!/^ST_PORT=/ && !/^ST_BIND=/{print} END{print "ST_PORT=" port; print "ST_BIND=" bind}' \
-            /etc/default/st >"$work/st.default"
-        install -m 0644 "$work/st.default" /etc/default/st
-        credentials=$(runuser -u st -- env ST_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --init)
+            '!/^SATURN_PORT=/ && !/^SATURN_BIND=/{print} END{print "SATURN_PORT=" port; print "SATURN_BIND=" bind}' \
+            /etc/default/saturn >"$work/saturn.default"
+        install -m 0644 "$work/saturn.default" /etc/default/saturn
+        credentials=$(runuser -u saturn -- env SATURN_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --init)
         panel_url=''
         if [[ -n $domain ]]; then
-            panel_url="https://$domain/st/"
+            panel_url="https://$domain/saturn/"
         elif [[ $access == ip ]]; then
-            panel_url="http://$(public_ip):$panel_port/st/"
+            panel_url="http://$(public_ip):$panel_port/saturn/"
         elif [[ $access == local ]]; then
-            panel_url="http://127.0.0.1:$panel_port/st/"
+            panel_url="http://127.0.0.1:$panel_port/saturn/"
         fi
-        runuser -u st -- env ST_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --panel-info
+        runuser -u saturn -- env SATURN_STATE="$state" "$panel/venv/bin/python" "$panel/app.py" --panel-info
         echo
-        systemctl enable st.service st-endpoint.service
+        systemctl enable saturn.service saturn-endpoint.service
         panel_state=ok
-        if ! systemctl restart st.service || ! wait_service st.service; then
+        if ! systemctl restart saturn.service || ! wait_service saturn.service; then
             panel_state=failed
         fi
         ln -sfn "$panel/install.sh" "$launcher"
         if [[ -n $domain ]]; then
             local current_path
-            current_path=$(runuser -u st -- env ST_STATE="$state" "$panel/venv/bin/python" -c 'import json,os; print(json.load(open(os.environ["ST_STATE"]+"/panel.json")).get("path","/st"))' 2>/dev/null || echo "/st")
+            current_path=$(runuser -u saturn -- env SATURN_STATE="$state" "$panel/venv/bin/python" -c 'import json,os; print(json.load(open(os.environ["SATURN_STATE"]+"/panel.json")).get("path","/saturn"))' 2>/dev/null || echo "/saturn")
             if ! start_panel_https "$domain" "$panel_port" "$current_path"; then
                 panel_state=failed
             fi
         fi
         if [[ -f "$config/vpn.toml" && -f "$config/hosts.toml" ]]; then
-            if ! systemctl restart st-endpoint.service || ! wait_service st-endpoint.service; then
-                echo "St Endpoint failed to start. The panel is still running. Check journalctl -u st-endpoint.service." >&2
+            if ! systemctl restart saturn-endpoint.service || ! wait_service saturn-endpoint.service; then
+                echo "Saturn Endpoint failed to start. The panel is still running. Check journalctl -u saturn-endpoint.service." >&2
             fi
         fi
         (
             umask 077
             {
-                echo "st $target"
+                echo "saturn $target"
                 if [[ -n $panel_url ]]; then echo "Panel: $panel_url"; fi
-                if [[ $access == external ]]; then echo "Panel: /st/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
+                if [[ $access == external ]]; then echo "Panel: /saturn/ on your HTTPS origin (proxy to http://127.0.0.1:$panel_port)"; fi
                 if [[ -n $credentials ]]; then printf '%s\n' "$credentials"; else echo "Existing administrator password kept."; fi
-            } >/root/st-signin.txt
+            } >/root/saturn-signin.txt
         )
-        chmod 600 /root/st-signin.txt
+        chmod 600 /root/saturn-signin.txt
         echo
         echo "============================================================"
-        echo " st $target is installed"
+        echo " saturn $target is installed"
         if [[ -n $panel_url ]]; then
             echo " Open in a browser:  $panel_url"
         elif [[ $access == external ]]; then
-            echo " Open /st/ on your HTTPS origin (proxy -> 127.0.0.1:$panel_port)."
+            echo " Open /saturn/ on your HTTPS origin (proxy -> 127.0.0.1:$panel_port)."
         fi
         if [[ -n $credentials ]]; then
             echo " Username:           admin"
@@ -591,10 +591,10 @@ main() {
         else
             echo " Sign-in:            existing administrator password kept."
         fi
-        echo " Saved to:           /root/st-signin.txt"
+        echo " Saved to:           /root/saturn-signin.txt"
         if [[ $panel_state == failed ]]; then
             echo " ERROR: the panel service did not start or HTTPS verification failed." >&2
-            echo " Check: journalctl -u st.service" >&2
+            echo " Check: journalctl -u saturn.service" >&2
             echo "============================================================"
             return 1
         fi
@@ -605,23 +605,23 @@ main() {
             echo " SSH tunnel: ssh -L $panel_port:127.0.0.1:$panel_port USER@SERVER"
         fi
         echo "============================================================"
-        echo " Later: sudo st info"
+        echo " Later: sudo saturn info"
         echo
     fi
     for unit in "${active[@]}"; do
         if systemctl restart "$unit" && wait_service "$unit"; then
             continue
         fi
-        if [[ $unit == st.service ]]; then
+        if [[ $unit == saturn.service ]]; then
             echo "The panel failed to start after the update." >&2
             exit 1
         fi
         echo "Warning: $unit did not restart. Check: journalctl -u $unit" >&2
     done
     ln -sfn "$panel/install.sh" "$launcher"
-    systemctl enable --now st-metrics.timer st-backups.timer
+    systemctl enable --now saturn-metrics.timer saturn-backups.timer
     )
-    echo "st $target installed. Open the panel with: sudo st info"
+    echo "saturn $target installed. Open the panel with: sudo saturn info"
 }
 
 main "$@"

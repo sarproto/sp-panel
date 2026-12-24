@@ -20,9 +20,9 @@
 {% include "acme_fields.html" %}
 {% endmacro %}
 {% block content %}
-{{ heading('TLS & Certificates', 'Manage the certificates used by St Endpoint.') }}
+{{ heading('TLS & Certificates', 'Manage the certificates used by Saturn Endpoint.') }}
 {% if not configured %}
-<p class="notice">Set up St under <a href="{{ url_for('endpoint') }}">St</a> before adding more TLS hosts.</p>
+<p class="notice">Set up Saturn under <a href="{{ url_for('endpoint') }}">Saturn</a> before adding more TLS hosts.</p>
 {% else %}
 {% set ns = namespace(row=0) %}
 <section class="section">

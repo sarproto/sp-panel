@@ -6,15 +6,15 @@ from datetime import datetime, timezone
 import backend as b
 
 SOURCES = {
-    "panel": ("st", "st.service", None),
-    "endpoint": ("St Endpoint", "st-endpoint.service", None),
-    "router": ("Routing service", "st-router.service", None),
-    "xray": ("Xray", "st-router.service", "st-xray"),
-    "cascade": ("St Client", "st-router.service", "st-cascade"),
+    "panel": ("saturn", "saturn.service", None),
+    "endpoint": ("Saturn Endpoint", "saturn-endpoint.service", None),
+    "router": ("Routing service", "saturn-router.service", None),
+    "xray": ("Xray", "saturn-router.service", "saturn-xray"),
+    "cascade": ("Saturn Client", "saturn-router.service", "saturn-cascade"),
     "caddy": ("Caddy", "caddy.service", None),
-    "acme": ("VPN certificate renewal", "st-acme.service", None),
-    "backups": ("Scheduled backups", "st-backups.service", None),
-    "updates": ("Updates", "st-update.service", None),
+    "acme": ("VPN certificate renewal", "saturn-acme.service", None),
+    "backups": ("Scheduled backups", "saturn-backups.service", None),
+    "updates": ("Updates", "saturn-update.service", None),
 }
 LEVELS = ["Emergency", "Alert", "Critical", "Error", "Warning", "Notice", "Info", "Debug"]
 

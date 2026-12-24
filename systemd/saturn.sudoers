@@ -1,0 +1,12 @@
+saturn ALL=(root) NOPASSWD: /usr/bin/systemctl restart saturn-endpoint.service, /usr/bin/systemctl stop saturn-endpoint.service, /usr/bin/systemctl reload saturn-endpoint.service, /usr/bin/systemctl restart saturn-router.service, /usr/bin/systemctl stop saturn-router.service
+Cmnd_Alias SATURN_JOURNALS = /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-endpoint.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-router.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-router.service --identifier=saturn-xray, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-router.service --identifier=saturn-cascade, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=caddy.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-acme.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-backups.service, \
+                          /usr/bin/journalctl --no-pager --output=json --lines=500 --unit=saturn-update.service
+saturn ALL=(root) NOPASSWD: SATURN_JOURNALS
+saturn ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block saturn-update.service

@@ -1,0 +1,10 @@
+# Managed by saturn
+[Unit]
+Description=Check the saturn backup schedule every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

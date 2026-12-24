@@ -1,0 +1,29 @@
+# Managed by saturn
+[Unit]
+Description=Saturn Endpoint
+Wants=network-online.target saturn-router.service
+After=network-online.target saturn-router.service
+ConditionPathExists=/etc/saturn/vpn.toml
+ConditionPathExists=/etc/saturn/hosts.toml
+
+[Service]
+Type=exec
+User=saturn
+Group=saturn
+WorkingDirectory=/etc/saturn
+Environment=SATURN_STATE=/var/lib/saturn
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/app.py --run-endpoint
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+UMask=0077
+AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_RAW
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

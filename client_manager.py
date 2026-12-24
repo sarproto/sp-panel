@@ -1,4 +1,4 @@
-"""Client records beyond the fields supported by native St credentials."""
+"""Client records beyond the fields supported by native Saturn credentials."""
 import json
 import re
 import secrets

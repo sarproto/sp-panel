@@ -1,0 +1,19 @@
+# Managed by saturn
+[Unit]
+Description=Renew Saturn VPN TLS certificates
+After=network-online.target saturn.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=saturn
+Group=saturn
+WorkingDirectory=/opt/saturn
+Environment=SATURN_STATE=/var/lib/saturn SATURN_ACME=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/app.py --renew-certificates
+TimeoutStartSec=15min
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

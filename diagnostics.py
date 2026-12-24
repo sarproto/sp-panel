@@ -49,13 +49,13 @@ def check():
         else:
             rows.append(("OK", label, message))
 
-    run("Panel service", lambda: running("st.service"))
-    bind = "127.0.0.1" if os.environ.get("ST_REQUIRE_HTTPS") == "1" else os.environ.get("ST_BIND", "127.0.0.1")
-    port = os.environ.get("ST_PORT", "8080")
+    run("Panel service", lambda: running("saturn.service"))
+    bind = "127.0.0.1" if os.environ.get("SATURN_REQUIRE_HTTPS") == "1" else os.environ.get("SATURN_BIND", "127.0.0.1")
+    port = os.environ.get("SATURN_PORT", "8080")
     run("Panel listener", lambda: port_available(f"{bind}:{port}"))
     run("Free space for panel data", lambda: f"{shutil.disk_usage(b.STATE).free / 1073741824:.2f} GiB available.")
-    for label, path in (("St binary", b.ENDPOINT), ("Xray binary", b.XRAY),
-                        ("Cascade client binary", Path(b.XRAY).parent.parent / "st_client")):
+    for label, path in (("Saturn binary", b.ENDPOINT), ("Xray binary", b.XRAY),
+                        ("Cascade client binary", Path(b.XRAY).parent.parent / "saturn_client")):
         run(label, lambda path=path: executable(path))
     if b.VPN.is_file() and b.HOSTS.is_file():
         run("Endpoint service", lambda: running(b.ENDPOINT_UNIT))

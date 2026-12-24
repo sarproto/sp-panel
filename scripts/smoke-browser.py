@@ -7,8 +7,8 @@ from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
 
-password = re.search(r"^st /st \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
-base = "http://127.0.0.1:8080/st"
+password = re.search(r"^saturn /saturn \| admin \| (\S+)$", Path(sys.argv[2]).read_text(), re.M)[1]
+base = "http://127.0.0.1:8080/saturn"
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch()
@@ -57,7 +57,7 @@ with sync_playwright() as playwright:
     page.get_by_role("button", name="Preview changes").click()
     expect(page.get_by_label("Configuration diff")).to_have_value(re.compile("604799"))
     page.get_by_role("button", name="Apply and restart").click()
-    expect(page.get_by_text("St settings applied.")).to_be_visible()
+    expect(page.get_by_text("Saturn settings applied.")).to_be_visible()
     page.goto(base + "/tls")
     with TemporaryDirectory() as directory:
         cert, key = Path(directory) / "cert.pem", Path(directory) / "key.pem"

@@ -5,7 +5,7 @@ const source = find("routing-spec");
 const editor = find("routing-editor");
 const error = find("routing-error");
 const customProtocols = {
-  socks: "SOCKS5", http: "HTTP", st: "St", freedom: "Freedom",
+  socks: "SOCKS5", http: "HTTP", saturn: "Saturn", freedom: "Freedom",
   blackhole: "Blackhole", vless: "VLESS", vmess: "VMess", trojan: "Trojan",
   shadowsocks: "Shadowsocks", xray: "Other Xray protocol"
 };
@@ -130,7 +130,7 @@ function showRoutingOrder() {
 function destinationText(outbound) {
   const kind = outbound.protocol;
   if (kind === "freedom" || kind === "blackhole") return "—";
-  if (kind === "st") {
+  if (kind === "saturn") {
     return outbound.endpoint?.hostname || (typeof outbound.config === "string" ? "Imported TOML" : "—");
   }
   const servers = outbound.settings?.servers;
@@ -241,7 +241,7 @@ function redraw() {
     outbounds.append(detail);
     let address, port, user, password, advanced;
     const typed = typedForm(box, outbound);
-    const cascade = kind === "st" ? cascadeForm(box, outbound) : null;
+    const cascade = kind === "saturn" ? cascadeForm(box, outbound) : null;
     const server = outbound.settings?.servers?.[0];
     const proxy = ["socks", "http"].includes(kind);
     const {tag: _tag, protocol: _protocol, ...extra} = outbound;
@@ -343,7 +343,7 @@ function redraw() {
     handle.addEventListener("dragstart", (event) => {
       if (!collect()) return event.preventDefault();
       draggedRule = index;
-      event.dataTransfer.setData("text/plain", "st-rule");
+      event.dataTransfer.setData("text/plain", "saturn-rule");
     });
     handle.addEventListener("dragend", () => { draggedRule = null; });
     row.addEventListener("dragover", (event) => {

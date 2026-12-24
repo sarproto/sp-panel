@@ -1,9 +1,0 @@
-# Managed by st
-[Unit]
-Description=Install an official st release
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/st --queued-update
-TimeoutStartSec=20min
-UMask=0077

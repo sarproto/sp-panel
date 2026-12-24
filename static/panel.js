@@ -3,7 +3,7 @@
 document.documentElement.classList.replace("no-js", "js");
 
 /* Theme: dark by default, remember an explicit choice. */
-const THEME_KEY = "st-theme";
+const THEME_KEY = "saturn-theme";
 const pageRoot = document.documentElement;
 try {
   const stored = localStorage.getItem(THEME_KEY);

@@ -1,0 +1,17 @@
+# Managed by saturn
+[Unit]
+Description=Sample host metrics for saturn
+
+[Service]
+Type=oneshot
+User=saturn
+Group=saturn
+WorkingDirectory=/opt/saturn
+Environment=SATURN_STATE=/var/lib/saturn
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/saturn/venv/bin/python /opt/saturn/app.py --sample-metrics
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full

@@ -11,14 +11,14 @@ from urllib.request import Request, urlopen
 
 import backend as b
 
-REPOSITORY = "https://github.com/sartun-vpn/st-panel"
-LATEST = "https://api.github.com/repos/sartun-vpn/st-panel/releases/latest"
-UNIT = "st-update.service"
+REPOSITORY = "https://github.com/saturn-vpn/saturn-panel"
+LATEST = "https://api.github.com/repos/saturn-vpn/saturn-panel/releases/latest"
+UNIT = "saturn-update.service"
 RELEASE_INFO = Path(__file__).with_name("release-info.json")
-COMPONENTS = {"endpoint": "St Endpoint", "client": "St Client", "xray": "Xray"}
+COMPONENTS = {"endpoint": "Saturn Endpoint", "client": "Saturn Client", "xray": "Xray"}
 # Releases are named by publication date: YY.MM.DD.
 DATE = r"[0-9]{2}\.[0-9]{2}\.[0-9]{2}"
-ASSETS = {"st.tar.xz", "st.tar.xz.sha256", "release-info.json"}
+ASSETS = {"saturn.tar.xz", "saturn.tar.xz.sha256", "release-info.json"}
 MIN_SPACE = 256 * 1024 * 1024
 
 def version_number(value):
@@ -40,7 +40,7 @@ def metadata(data, version):
     return data
 
 def fetch(url, limit):
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "st-update-check"})
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "saturn-update-check"})
     try:
         with urlopen(request, timeout=6) as response:
             data = response.read(limit + 1)
@@ -48,7 +48,7 @@ def fetch(url, limit):
             raise ValueError("The release metadata exceeds the supported size.")
         return json.loads(data)
     except (URLError, OSError, UnicodeError, ValueError) as error:
-        raise ValueError("Could not read the official st release metadata. Try again later.") from error
+        raise ValueError("Could not read the official saturn release metadata. Try again later.") from error
 
 def installed_components(version):
     try:
@@ -70,7 +70,7 @@ def compatibility(info):
 def latest(installed):
     data = fetch(LATEST, 1024 * 1024)
     if not isinstance(data, dict) or data.get("prerelease") is not False or data.get("draft") is not False:
-        raise ValueError("Could not confirm a stable st release.")
+        raise ValueError("Could not confirm a stable saturn release.")
     tag = data.get("tag_name")
     if not isinstance(tag, str) or not re.fullmatch(DATE, tag):
         raise ValueError("The latest stable release has an unsupported version.")
