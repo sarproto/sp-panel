@@ -42,7 +42,7 @@ curl -fsS -H "Authorization: Bearer $SATURN_TOKEN" \
   http://127.0.0.1:8080/api/v1/inbounds/0123456789abcdef01234567/clients/vpn-0123456789abcdef/link
 ```
 
-Success returns `{"link":"tt://?…"}`. Treat this response as a credential. A client without active access returns HTTP `409`.
+Success returns `{"link":"saturn://v1?…"}`. Treat this response as a credential. A client without active access returns HTTP `409`.
 
 ## Edit a client
 

@@ -1,4 +1,5 @@
 """Saturn files, native export, and systemd integration."""
+import hashlib
 import json
 from ipaddress import ip_address
 import os
@@ -13,6 +14,8 @@ from threading import RLock
 
 import tomlkit
 
+import ed25519_util
+
 try:
     import fcntl
 except ImportError:
@@ -24,9 +27,10 @@ LOCK = RLock()
 ROUTER_FORWARD = {"socks5": {"address": ROUTER_ADDRESS, "extended_auth": False}}
 STATE = Path(os.environ.get("SATURN_STATE", ".saturn")).resolve()
 CONFIG = Path(os.environ.get("SATURN_CONFIG", "/etc/saturn")).resolve()
-ENDPOINT = os.environ.get("SATURN_ENDPOINT", "/opt/saturn/saturn_endpoint")
+ENDPOINT = os.environ.get("SATURN_ENDPOINT", "/opt/saturn/saturn-server")
 XRAY = os.environ.get("SATURN_XRAY", "/opt/saturn/xray/xray")
 VPN, HOSTS, ROUTING = CONFIG / "vpn.toml", CONFIG / "hosts.toml", STATE / "routing.json"
+SERVER_TOML, DEVICES_TOML = CONFIG / "server.toml", CONFIG / "devices.toml"
 LAUNCH = STATE / "endpoint.json"
 GEO = STATE / "geo"
 GEOFILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.dat")
@@ -177,8 +181,79 @@ def _validated_logfile(value):
     log_dir.mkdir(parents=True, exist_ok=True)
     return str(resolved)
 
+def device_seed_hex(username, password):
+    """Derive a deterministic 32-byte Ed25519 seed hex for a panel client record."""
+    return hashlib.sha256(f"saturn-device:{username}:{password}".encode("utf-8")).hexdigest()
+
+
+def _main_host(hosts_doc):
+    hosts = hosts_doc.get("main_hosts", []) if isinstance(hosts_doc, dict) else []
+    for entry in hosts:
+        if isinstance(entry, dict) and isinstance(entry.get("hostname"), str) and entry["hostname"].strip():
+            return entry
+    return {}
+
+
+def sync_saturn_configs(vpn=None):
+    """Generate native saturn-server v1.0 server.toml and devices.toml from panel state."""
+    if vpn is None:
+        vpn = tomlkit.parse(read(VPN, ""))
+    hosts_doc = tomlkit.parse(read(HOSTS, "")) if HOSTS.is_file() else {}
+    host = _main_host(hosts_doc)
+    clients_list = configured_clients(vpn)
+
+    CONFIG.mkdir(parents=True, exist_ok=True)
+
+    devices_doc = tomlkit.document()
+    devices_aot = tomlkit.aot()
+    for entry in clients_list:
+        seed = device_seed_hex(entry["username"], entry["password"])
+        dev = tomlkit.table()
+        dev["name"] = entry["username"]
+        dev["public_key"] = ed25519_util.derive_public_key(seed)
+        dev["enabled"] = True
+        devices_aot.append(dev)
+    devices_doc["devices"] = devices_aot
+    atomic(DEVICES_TOML, tomlkit.dumps(devices_doc))
+
+    listen = str(vpn.get("listen_address") or "0.0.0.0:443")
+    server_doc = tomlkit.document()
+    server_doc["listen_udp"] = listen
+    server_doc["listen_tcp"] = listen
+    server_doc["stealth"] = True
+    server_doc["devices_file"] = DEVICES_TOML.name
+
+    tls = tomlkit.table()
+    tls["sni"] = str(host.get("hostname") or "localhost").strip()
+    tls["server_key_file"] = "server.key"
+    cert_path = host.get("cert_chain_path")
+    key_path = host.get("private_key_path")
+    if isinstance(cert_path, str) and cert_path.strip() and isinstance(key_path, str) and key_path.strip():
+        tls["cert_path"] = cert_path.strip()
+        tls["key_path"] = key_path.strip()
+    server_doc["tls"] = tls
+
+    egress = tomlkit.table()
+    egress["allow_private"] = bool(vpn.get("allow_private_network_connections", False))
+    forward = vpn.get("forward_protocol")
+    if isinstance(forward, dict):
+        socks = forward.get("socks5")
+        if isinstance(socks, dict) and isinstance(socks.get("address"), str) and socks["address"].strip():
+            egress["socks5_upstream"] = socks["address"].strip()
+    server_doc["egress"] = egress
+
+    metrics = vpn.get("metrics")
+    if isinstance(metrics, dict) and isinstance(metrics.get("address"), str) and metrics["address"].strip():
+        metrics_tbl = tomlkit.table()
+        metrics_tbl["listen"] = metrics["address"].strip()
+        server_doc["metrics"] = metrics_tbl
+
+    atomic(SERVER_TOML, tomlkit.dumps(server_doc))
+    return SERVER_TOML, DEVICES_TOML
+
+
 def endpoint_command(options):
-    command_line = [ENDPOINT, str(VPN), str(HOSTS)]
+    command_line = [ENDPOINT, "--config", str(CONFIG / "server.toml")]
     log_level = options.get("loglvl", "info")
     if log_level not in ("info", "debug", "trace"):
         raise ValueError("Select a valid log level.")
@@ -338,6 +413,62 @@ def export_client(name, form):
     fmt = form.get("format", "deeplink")
     if fmt not in ("deeplink", "toml"):
         raise ValueError("Unknown export format.")
+    if VPN.is_file() and HOSTS.is_file():
+        vpn = tomlkit.parse(read(VPN))
+        entry = next((c for c in configured_clients(vpn) if c["username"] == name), None)
+        if entry is None:
+            raise ValueError("Client not found.")
+        hosts_doc = tomlkit.parse(read(HOSTS, ""))
+        host = _main_host(hosts_doc)
+        sni = (form.get("custom-sni") or "").strip() or str(host.get("hostname") or "localhost").strip()
+        addresses = [v for v in (form.get("address") or "").split() if v]
+        if not addresses:
+            listen = str(vpn.get("listen_address") or "127.0.0.1:443").strip()
+            addresses = [listen]
+        dns = [v for v in (form.get("dns-upstream") or "").split() if v]
+        pin_sha256 = None
+        cert_chain = host.get("cert_chain_path")
+        if isinstance(cert_chain, str) and cert_chain.strip():
+            cert_file = Path(cert_chain.strip())
+            if not cert_file.is_absolute():
+                cert_file = CONFIG / cert_file
+            if cert_file.is_file():
+                try:
+                    pin_sha256 = ed25519_util.pem_leaf_sha256(cert_file.read_text(encoding="utf-8"))
+                except ValueError:
+                    pin_sha256 = None
+        seed = device_seed_hex(entry["username"], entry["password"])
+        export_name = (form.get("name") or "").strip() or name
+        if fmt == "deeplink":
+            return ed25519_util.build_saturn_uri(
+                addresses=addresses,
+                sni=sni,
+                pin_sha256=pin_sha256,
+                device_key=seed,
+                transport="auto",
+                stealth=True,
+                padding=True,
+                name=export_name,
+                dns=dns or None,
+            )
+        doc = tomlkit.document()
+        server_tbl = tomlkit.table()
+        server_tbl["addresses"] = addresses
+        server_tbl["sni"] = sni
+        if pin_sha256:
+            server_tbl["pin_sha256"] = pin_sha256
+        server_tbl["device_key"] = seed
+        server_tbl["transport"] = "auto"
+        server_tbl["stealth"] = True
+        server_tbl["padding"] = True
+        doc["server"] = server_tbl
+        if dns:
+            listener_tbl = tomlkit.table()
+            tun_tbl = tomlkit.table()
+            tun_tbl["dns"] = dns
+            listener_tbl["tun"] = tun_tbl
+            doc["listener"] = listener_tbl
+        return tomlkit.dumps(doc).strip()
     args = [ENDPOINT, str(VPN), str(HOSTS), f"--client_config={name}", f"--format={fmt}"]
     for field in ("address", "dns-upstream"):
         args.extend(f"--{field}={value}" for value in form.get(field, "").split() if value)
@@ -352,9 +483,9 @@ def export_client(name, form):
         args.append(f"--logfile={Path(directory) / 'export.log'}")
         output = command(args, cwd=CONFIG)
     if fmt == "deeplink":
-        link = re.search(r"(?m)^(?:tt|sar|saturn)://\?\S+", output)
+        link = re.search(r"(?m)^saturn://(?:v1)?\?\S+", output)
         if not link:
-            raise ValueError("Saturn did not return a link.")
+            raise ValueError("Saturn did not return a saturn:// link.")
         return link.group()
     # A successful native TOML export must itself be parseable.
     tomlkit.parse(output)

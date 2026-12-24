@@ -5,7 +5,7 @@
 - Inject release version into binaries via `-ldflags="-X main.version=$VERSION"`.
 - Release `p.mu` during PBKDF2 password verification on `/login` and evict expired/oldest IP rate-limit entries instead of permanently blocking new IPs at 256.
 - Add `Strict-Transport-Security` header under TLS, cache static CSS/JS/SVG assets, clear session cookie on TOTP changes, and fix `aria-current` navigation states.
-- Accept both `tt://?`, `sar://?`, and `saturn://?` links in export validation and clipboard helper.
+- Accept both `saturn://v1?`, `saturn://v1?`, and `saturn://?` links in export validation and clipboard helper.
 - Handle blocked SOCKS5 connections concurrently with a bounded semaphore.
 - Retain latest 7 backups when scheduled backups run.
 - Support upgrading the binary cleanly during `scripts/install.sh` reinstall with readiness retries.

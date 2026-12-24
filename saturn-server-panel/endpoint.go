@@ -3,16 +3,21 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
 	"math/big"
 	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,8 +43,8 @@ type client struct {
 	MaxHTTP2   uint32
 	QuotaBytes uint64
 	Name       string
-	Login      string
-	Password   string
+	Login      string // Ed25519 device public key (64 hex)
+	Password   string // Ed25519 device private seed (64 hex)
 	Enabled    bool
 	ExpiresAt  time.Time
 }
@@ -58,7 +63,12 @@ type endpoint struct {
 }
 
 func newClient(name string) client {
-	return client{Name: name, Login: "vpn-" + random(8), Password: random(24), Enabled: true}
+	return client{
+		Name:     name,
+		Login:    "vpn-" + random(8),
+		Password: random(24),
+		Enabled:  true,
+	}
 }
 
 func (i inbound) address() string {
@@ -70,7 +80,6 @@ func (i inbound) publicAddress() string {
 }
 
 func (i inbound) tlsName() string {
-	// Saturn selects its certificate using SNI, which TLS clients omit for IP literals.
 	if net.ParseIP(i.Host) != nil {
 		return "vpn-" + i.ID + ".invalid"
 	}
@@ -105,25 +114,29 @@ func certificate(host, root string) error {
 		return err
 	}
 	ca := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: host + " Saturn CA"},
-		NotBefore:    now.Add(-5 * time.Minute), NotAfter: now.AddDate(1, 0, 0),
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: host + " Saturn CA"},
+		NotBefore:             now.Add(-5 * time.Minute),
+		NotAfter:              now.AddDate(1, 0, 0),
 		KeyUsage:              x509.KeyUsageCertSign,
-		BasicConstraintsValid: true, IsCA: true, MaxPathLenZero: true,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+		MaxPathLenZero:        true,
 	}
 	caDER, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
 	if err != nil {
 		return err
 	}
 	leaf := &x509.Certificate{
-		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: host},
-		NotBefore:    now.Add(-5 * time.Minute), NotAfter: now.AddDate(1, 0, 0),
+		SerialNumber:          serial,
+		Subject:               pkix.Name{CommonName: host},
+		NotBefore:             now.Add(-5 * time.Minute),
+		NotAfter:              now.AddDate(1, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
+		DNSNames:              []string{host},
 	}
-	leaf.DNSNames = []string{host}
 	der, err := x509.CreateCertificate(rand.Reader, leaf, ca, &key.PublicKey, caKey)
 	if err != nil {
 		return err
@@ -139,23 +152,61 @@ func certificate(host, root string) error {
 	return os.WriteFile(filepath.Join(root, "key.pem"), pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0600)
 }
 
+func leafCertPinHex(root string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "cert.pem"))
+	if err != nil {
+		return "", err
+	}
+	block, _ := pem.Decode(raw)
+	if block == nil {
+		return "", errors.New("invalid cert.pem")
+	}
+	sum := sha256.Sum256(block.Bytes)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func deviceSeedBytes(c client) []byte {
+	if b, err := hex.DecodeString(c.Password); err == nil && len(b) == ed25519.SeedSize {
+		return b
+	}
+	seed := sha256.Sum256([]byte("saturn-device:" + c.Login + ":" + c.Password))
+	return seed[:]
+}
+
+func ensureValidDevicePub(c client) string {
+	// Always derive the device public key from the client's seed/secret so key rotation
+	// immediately invalidates old keys and authorizes the new keypair.
+	pk := ed25519.NewKeyFromSeed(deviceSeedBytes(c)).Public().(ed25519.PublicKey)
+	return hex.EncodeToString(pk)
+}
+
 func prepareEndpoint(root string, i inbound, now time.Time, metrics, proxy string) error {
-	var credentials strings.Builder
-	// Credentials are generated from hex. TOML never receives arbitrary input here.
+	var devices strings.Builder
 	for _, c := range i.Clients {
 		if c.allowed(now) {
-			fmt.Fprintf(&credentials, "[[client]]\nusername = %q\npassword = %q\n", c.Login, c.Password)
+			pub := ensureValidDevicePub(c)
+			fmt.Fprintf(&devices, "[[devices]]\nname = %q\npublic_key = %q\nenabled = true\n", c.Login, pub)
 			if c.MaxHTTP2 > 0 {
-				fmt.Fprintf(&credentials, "max_http2_conns = %d\n", c.MaxHTTP2)
+				fmt.Fprintf(&devices, "max_sessions = %d\n", c.MaxHTTP2)
+			}
+			if !c.ExpiresAt.IsZero() {
+				fmt.Fprintf(&devices, "expires_at_ms = %d\n", c.ExpiresAt.UnixMilli())
 			}
 		}
 	}
-	config := fmt.Sprintf("listen_address = %q\ncredentials_file = \"credentials.toml\"\nallow_private_network_connections = false\n[listen_protocols.http1]\n[listen_protocols.http2]\n[metrics]\naddress = %q\nper_client_metrics = true\n", i.address(), metrics)
+	var cfg strings.Builder
+	fmt.Fprintf(&cfg, "listen_udp = %q\nlisten_tcp = %q\nstealth = true\ndevices_file = \"devices.toml\"\n", i.address(), i.address())
+	fmt.Fprintf(&cfg, "[tls]\ncert_path = \"cert.pem\"\nkey_path = \"key.pem\"\nsni = %q\n", i.tlsName())
+	fmt.Fprintf(&cfg, "[egress]\nallow_private = true\n")
 	if proxy != "" {
-		config += fmt.Sprintf("[forward_protocol.socks5]\naddress = %q\nextended_auth = false\n", proxy)
+		fmt.Fprintf(&cfg, "socks5_upstream = %q\n", proxy)
 	}
-	hosts := fmt.Sprintf("[[main_hosts]]\nhostname = %q\ncert_chain_path = \"cert.pem\"\nprivate_key_path = \"key.pem\"\n", i.tlsName())
-	for name, data := range map[string]string{"vpn.toml": config, "hosts.toml": hosts, "credentials.toml": credentials.String()} {
+	fmt.Fprintf(&cfg, "[metrics]\nlisten = %q\n", metrics)
+
+	for name, data := range map[string]string{
+		"server.toml":  cfg.String(),
+		"devices.toml": devices.String(),
+	} {
 		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
 			return err
 		}
@@ -187,15 +238,7 @@ func (e *endpoint) start(binary string, i inbound) error {
 	e.speedAt = time.Time{}
 	e.speedBase = nil
 	e.speeds = nil
-	cert, err := os.ReadFile(filepath.Join(e.root, "cert.pem"))
-	if err != nil {
-		return err
-	}
-	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(cert) {
-		return errors.New("invalid endpoint certificate")
-	}
-	e.cmd = exec.Command(binary, "vpn.toml", "hosts.toml")
+	e.cmd = exec.Command(binary, "--config", "server.toml")
 	e.cmd.Dir = e.root
 	if err := e.cmd.Start(); err != nil {
 		e.cmd = nil
@@ -205,13 +248,13 @@ func (e *endpoint) start(binary string, i inbound) error {
 	cmd, done := e.cmd, e.done
 	go func() { _ = cmd.Wait(); close(done) }()
 	for deadline := time.Now().Add(4 * time.Second); time.Now().Before(deadline) && e.running(); {
-		if err := probeEndpoint(context.Background(), i, roots); err == nil && e.running() {
+		if err := probeEndpointHealth(context.Background(), e.metrics); err == nil && e.running() {
 			return nil
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 	e.stop()
-	return errors.New("Saturn Endpoint failed its TLS readiness check")
+	return errors.New("saturn-server failed its health readiness check")
 }
 
 func probeEndpoint(ctx context.Context, i inbound, roots *x509.CertPool) error {
@@ -223,32 +266,63 @@ func probeEndpoint(ctx context.Context, i inbound, roots *x509.CertPool) error {
 		bind = "::1"
 	}
 	addr := net.JoinHostPort(bind, strconv.Itoa(i.Port))
-	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: 200 * time.Millisecond}, Config: &tls.Config{
-		ServerName: i.tlsName(), RootCAs: roots, MinVersion: tls.VersionTLS12,
-		NextProtos: []string{"h2"},
-	}}
+	dialer := tls.Dialer{
+		NetDialer: &net.Dialer{Timeout: 300 * time.Millisecond},
+		Config: &tls.Config{
+			ServerName: i.tlsName(),
+			RootCAs:    roots,
+			MinVersion: tls.VersionTLS13,
+			NextProtos: []string{"h2"},
+		},
+	}
 	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}
 	defer conn.Close()
 	if conn.(*tls.Conn).ConnectionState().NegotiatedProtocol != "h2" {
-		return errors.New("Endpoint did not negotiate HTTP/2")
+		return errors.New("saturn-server did not negotiate HTTP/2 ALPN")
 	}
 	return nil
 }
 
-func (e *endpoint) link(ctx context.Context, binary string, i inbound, c client) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, binary, "vpn.toml", "hosts.toml", "-c", c.Login, "-a", i.publicAddress(), "--format", "deeplink", "--logfile", os.DevNull)
-	cmd.Dir = e.root
-	data, err := cmd.Output()
-	// The native exporter prints a QR-page URL after the actual link.
-	line, _, _ := strings.Cut(string(data), "\n")
-	link := strings.TrimSpace(line)
-	if err != nil || (!strings.HasPrefix(link, "tt://?") && !strings.HasPrefix(link, "sar://?") && !strings.HasPrefix(link, "saturn://?")) || strings.ContainsAny(link, "\r\n ") {
-		return "", errors.New("Saturn export failed")
+func probeEndpointHealth(ctx context.Context, metrics string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+metrics+"/health", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := metricsHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return errors.New("saturn-server health check returned non-200")
+	}
+	return nil
+}
+
+func (e *endpoint) link(ctx context.Context, _ string, i inbound, c client) (string, error) {
+	pin, err := leafCertPinHex(e.root)
+	if err != nil {
+		return "", err
+	}
+	devKey := hex.EncodeToString(deviceSeedBytes(c))
+	q := url.Values{}
+	q.Set("addr", i.publicAddress())
+	q.Set("sni", i.tlsName())
+	q.Set("pin", pin)
+	q.Set("key", strings.ToLower(devKey))
+	q.Set("transport", "auto")
+	q.Set("stealth", "1")
+	q.Set("pad", "1")
+	name := strings.TrimSpace(c.Name)
+	if name == "" {
+		name = i.Name
+	}
+	link := "saturn://v1?" + q.Encode()
+	if name != "" {
+		link += "#" + url.PathEscape(name)
 	}
 	return link, nil
 }

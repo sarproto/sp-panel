@@ -3,14 +3,14 @@ set -euo pipefail
 
 repository=https://github.com/saturn-vpn/saturn-panel
 panel=/opt/saturn
-endpoint=/opt/saturn/saturn_endpoint
+endpoint=/opt/saturn/saturn-server
 units=/etc/systemd/system
 sudoers=/etc/sudoers.d/saturn
 launcher=/usr/local/bin/saturn
 managed_units=(saturn.service saturn-endpoint.service saturn-router.service)
 support_units=(saturn-acme.service saturn-acme.timer saturn-metrics.service saturn-metrics.timer saturn-backups.service saturn-backups.timer saturn-update.service)
-endpoint_tag=v1.3.1
-client_tag=v1.3.0
+endpoint_tag=v1.0.0
+client_tag=v1.0.0
 xray_tag=v26.11.9
 # Releases are named by publication date: YY.MM.DD.
 version_re='[0-9]{2}\.[0-9]{2}\.[0-9]{2}'
@@ -202,7 +202,7 @@ restore_install() {
         if [[ -e $backup/$file ]]; then
             cp -a -- "$backup/$file" "$file" || failed=1
         else
-            if [[ -e $file && $file == "$units/st-"*.timer ]]; then
+            if [[ -e $file && $file == "$units/saturn-"*.timer ]]; then
                 systemctl disable --now "${file##*/}" || failed=1
             fi
             rm -f -- "$file" || failed=1
@@ -322,8 +322,8 @@ main() {
         if [[ -f $recovery/etc/sudoers.d/saturn ]]; then
             install -m 0440 -- "$recovery/etc/sudoers.d/saturn" /etc/sudoers.d/saturn
         fi
-        if [[ -f $recovery/opt/saturn/saturn_endpoint ]]; then
-            install -m 0755 -- "$recovery/opt/saturn/saturn_endpoint" "$endpoint"
+        if [[ -f $recovery/opt/saturn/saturn-server ]]; then
+            install -m 0755 -- "$recovery/opt/saturn/saturn-server" "$endpoint"
         fi
         systemctl daemon-reload
         local recovered_ok=1
@@ -368,7 +368,7 @@ main() {
         return
     fi
     if [[ $version != latest ]]; then echo "Choose --version or --source." >&2; return 2; fi
-    exec 9>/run/lock/st-install.lock
+    exec 9>/run/lock/saturn-install.lock
     flock -n 9 || { echo "Another saturn installation is in progress." >&2; return 1; }
     target=$(cat "$source_dir/VERSION")
     [[ $target =~ ^$version_re$ ]] || {
@@ -465,10 +465,9 @@ main() {
     # shellcheck disable=SC2064
     trap "rm -rf -- $(printf '%q' "$work")" EXIT
     mkdir "$work/endpoint" "$work/client" "$work/xray"
-    download "https://github.com/TrustTunnel/TrustTunnel/releases/download/$endpoint_tag/trusttunnel-$endpoint_tag-linux-$architecture.tar.gz" \
+    download "https://github.com/saturn-vpn/saturn/releases/download/v1.0.0/saturn-v1.0.0-linux-$architecture.tar.gz" \
         "$endpoint_sha" "$work/endpoint.tar.gz"
-    download "https://github.com/TrustTunnel/TrustTunnelClient/releases/download/$client_tag/trusttunnel_client-$client_tag-linux-$architecture.tar.gz" \
-        "$client_sha" "$work/client.tar.gz"
+    cp "$work/endpoint.tar.gz" "$work/client.tar.gz"
     download "https://github.com/XTLS/Xray-core/releases/download/$xray_tag/Xray-linux-$xray_arch.zip" \
         "$xray_sha" "$work/xray.zip"
     tar -xzf "$work/endpoint.tar.gz" -C "$work/endpoint"
@@ -503,8 +502,8 @@ main() {
     done
     runuser -u saturn -- mkdir -m 0750 -p -- "$state/geo"
     install -d -m 0755 "$panel" "$panel/xray" "$panel/templates" "$panel/static"
-    install -m 0755 "$(find "$work/endpoint" -type f -name trusttunnel_endpoint -print -quit)" "$endpoint"
-    install -m 0755 "$(find "$work/client" -type f -name trusttunnel_client -print -quit)" "$panel/saturn_client"
+    install -m 0755 "$(find "$work/endpoint" -type f -name saturn-server -print -quit)" "$endpoint"
+    install -m 0755 "$(find "$work/client" -type f -name saturn-client -print -quit)" "$panel/saturn-client"
     install -m 0755 "$work/xray/xray" "$panel/xray/xray"
     for file in geoip.dat geosite.dat; do
         seed_geofile "$state/geo/$file" "$work/xray/$file"

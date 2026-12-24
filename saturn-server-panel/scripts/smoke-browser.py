@@ -65,7 +65,7 @@ def main():
         expect(desktop.get_by_text("0 sessions", exact=False)).to_be_visible()
         desktop.get_by_role("button", name="Copy link").click()
         expect(desktop.get_by_role("status")).to_have_text("Connection link copied.")
-        assert desktop.evaluate("navigator.clipboard.readText()").startswith("tt://?")
+        assert desktop.evaluate("navigator.clipboard.readText()").startswith("saturn://")
         desktop.evaluate("navigator.clipboard.writeText('')")
         desktop.screenshot(path=args.screenshots / "inbounds.png")
         desktop.get_by_text("Add multiple clients", exact=True).click()

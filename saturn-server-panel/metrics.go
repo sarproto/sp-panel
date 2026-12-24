@@ -20,6 +20,13 @@ type clientMetrics struct {
 	Outbound uint64 `json:"outbound"`
 }
 
+type serverClientMetrics struct {
+	Name     string `json:"name"`
+	Sessions uint64 `json:"sessions"`
+	Inbound  uint64 `json:"inbound"`
+	Outbound uint64 `json:"outbound"`
+}
+
 type traffic struct {
 	Inbound  uint64 `json:"inbound"`
 	Outbound uint64 `json:"outbound"`
@@ -205,10 +212,19 @@ func (e *endpoint) readMetrics(ctx context.Context) ([]clientMetrics, error) {
 		return nil, errors.New("native metrics unavailable")
 	}
 	// Whitelist counters and the credential identifier. Ignore the upstream IP field.
-	var counters []clientMetrics
+	var raw []serverClientMetrics
 	decoder := json.NewDecoder(io.LimitReader(response.Body, 2<<20))
-	if err := decoder.Decode(&counters); err != nil {
+	if err := decoder.Decode(&raw); err != nil {
 		return nil, err
+	}
+	counters := make([]clientMetrics, 0, len(raw))
+	for _, r := range raw {
+		counters = append(counters, clientMetrics{
+			Login:    r.Name,
+			Sessions: r.Sessions,
+			Inbound:  r.Inbound,
+			Outbound: r.Outbound,
+		})
 	}
 	return counters, nil
 }

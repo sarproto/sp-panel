@@ -41,8 +41,11 @@ def client_statistics(vpn):
             return None
         rows = {}
         for item in clients:
-            if (not isinstance(item, dict) or not isinstance(item.get("username"), str)
-                    or not item["username"] or item["username"] in rows
+            if not isinstance(item, dict):
+                return None
+            username = item.get("username") or item.get("name")
+            if (not isinstance(username, str)
+                    or not username or username in rows
                     or any(type(item.get(key)) is not int or not 0 <= item[key] <= 2**64 - 1
                            for key in ("sessions", "inbound", "outbound"))):
                 return None
@@ -51,7 +54,7 @@ def client_statistics(vpn):
                 row["ip"] = str(ip_address(item.get("ip"))) if isinstance(item.get("ip"), str) else None
             except ValueError:
                 row["ip"] = None
-            rows[item["username"]] = row
+            rows[username] = row
         return rows
     except (OSError, HTTPException, ValueError):
         return None

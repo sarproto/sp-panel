@@ -97,11 +97,11 @@ chmod 0700 "$work"
 cp -- "$archive" "$work/panel.tar.xz"
 printf '%s  %s\n' "$expected" "$work/panel.tar.xz" | sha256sum -c --status
 tar -xJOf "$work/panel.tar.xz" saturn > "$work/saturn"
-asset="trusttunnel-v1.3.1-linux-$upstream.tar.gz"
+asset="saturn-v1.0.0-linux-$upstream.tar.gz"
 curl -fsSL --retry 2 --max-time 120 \
-  "https://github.com/TrustTunnel/TrustTunnel/releases/download/v1.3.1/$asset" -o "$work/$asset"
+  "https://github.com/saturn-vpn/saturn/releases/download/v1.0.0/$asset" -o "$work/$asset"
 printf '%s  %s\n' "$digest" "$work/$asset" | sha256sum -c --status
-member=$(tar -tzf "$work/$asset" | awk '/^[^/]+\/trusttunnel_endpoint$/ {print}')
+member=$(tar -tzf "$work/$asset" | awk '/^[^/]+\/saturn-server$/ {print}')
 [[ -n $member ]]
 tar -xzOf "$work/$asset" "$member" > "$work/endpoint"
 
@@ -120,7 +120,7 @@ install -d -m 0755 "$program"
 install -d -m 0700 "$config"
 install -d -m 0700 -o "$service" -g "$service" "$state"
 install -m 0755 "$work/saturn" "$program/saturn"
-install -m 0755 "$work/endpoint" "$program/saturn_endpoint"
+install -m 0755 "$work/endpoint" "$program/saturn-server"
 runuser -u "$service" -- "$program/saturn" init -state "$state" > "$config/sign-in"
 printf '%s\n' "$port" > "$config/port"
 ln -s "$program/saturn" "$command_path"
@@ -133,7 +133,7 @@ After=network.target
 Type=exec
 User=$service
 Group=$service
-ExecStart=$program/saturn serve -state $state -endpoint $program/saturn_endpoint -listen 127.0.0.1:$port
+ExecStart=$program/saturn serve -state $state -endpoint $program/saturn-server -listen 127.0.0.1:$port
 Restart=on-failure
 RestartSec=2s
 UMask=0077

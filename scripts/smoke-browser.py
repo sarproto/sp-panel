@@ -50,7 +50,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_text("Clients updated.")).to_be_visible()
     expect(page.get_by_text("browser-one", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Export", exact=True).first.click()
-    expect(page.locator("#export-value")).to_have_value(re.compile(r"^tt://\?"))
+    expect(page.locator("#export-value")).to_have_value(re.compile(r"^saturn://"))
     page.goto(base + "/endpoint")
     page.get_by_role("tab", name="Network").click()
     page.get_by_label("TCP idle", exact=True).fill("604799")

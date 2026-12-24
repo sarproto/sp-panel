@@ -1121,6 +1121,7 @@ def main():
     if args.run_endpoint:
         vpn = read_vpn()
         b.check_clients(vpn)
+        b.sync_saturn_configs(vpn)
         command_line = b.endpoint_command(b.launch_options())
         os.chdir(b.CONFIG)
         os.execv(b.ENDPOINT, command_line)
